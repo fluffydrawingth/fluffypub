@@ -1,6 +1,6 @@
 # FluffyPub: Plan for a Multi-Category Store
 
-28 December 2026. Phase 0 fixes are committed (`60c645d2`). No database changes have been made.
+28 December 2026. Phase 0 fixes are live (`60c645d2`). The database step (`scripts/migrate_product_categories.sql`) was run on the live database on 2026-12-29.
 
 ## Decisions needed before building
 
@@ -54,79 +54,9 @@ All additive. Nothing is deleted or renamed, and existing columns keep their mea
 
 The existing `categories` table stays as **Themes**. Page count stays in `products.pages`. Royalty stays in the existing royalty columns.
 
-### Draft migration (do not run yet)
+### Migration (run on 2026-12-29)
 
-```sql
-create table if not exists public.product_categories (
-  id               uuid primary key default gen_random_uuid(),
-  slug             text not null unique,
-  name_th          text not null,
-  name_en          text not null,
-  description_th   text,
-  description_en   text,
-  cover_image_url  text,
-  sort_order       integer not null default 0,
-  active           boolean not null default true,
-  show_on_home     boolean not null default true,
-  attribute_schema jsonb not null default '[]',
-  created_at       timestamptz not null default now(),
-  updated_at       timestamptz not null default now()
-);
-
-insert into public.product_categories (slug, name_th, name_en, sort_order) values
-  ('coloring-books',  'สมุดระบายสี',      'Coloring Books',    1),
-  ('stickers',        'สติกเกอร์',         'Stickers',          2),
-  ('pin-badges',      'เข็มกลัด',          'Pin Badges',        3),
-  ('lifestyle-gifts', 'ไลฟ์สไตล์และของขวัญ', 'Lifestyle & Gifts', 4)
-on conflict (slug) do nothing;
-
-alter table public.products
-  add column if not exists product_category_id uuid references public.product_categories(id) on delete restrict,
-  add column if not exists attributes jsonb not null default '{}',
-  add column if not exists sku text,
-  add column if not exists affiliate_eligible boolean not null default true,
-  add column if not exists affiliate_commission_thb numeric;
-
-update public.products
-  set product_category_id = (select id from public.product_categories where slug = 'coloring-books')
-  where product_category_id is null;
-
-create index if not exists products_category_idx on public.products(product_category_id);
-create unique index if not exists products_sku_idx on public.products(sku) where sku is not null;
-
-create table if not exists public.collections (
-  id              uuid primary key default gen_random_uuid(),
-  slug            text not null unique,
-  name_th         text not null,
-  name_en         text not null,
-  cover_image_url text,
-  sort_order      integer not null default 0,
-  active          boolean not null default true,
-  created_at      timestamptz not null default now()
-);
-
-create table if not exists public.product_collections (
-  collection_id uuid not null references public.collections(id) on delete cascade,
-  product_id    uuid not null references public.products(id) on delete cascade,
-  sort_order    integer not null default 0,
-  primary key (collection_id, product_id)
-);
-
-alter table public.product_categories  enable row level security;
-alter table public.collections         enable row level security;
-alter table public.product_collections enable row level security;
-
-drop policy if exists "public read" on public.product_categories;
-create policy "public read" on public.product_categories for select using (active);
-drop policy if exists "public read" on public.collections;
-create policy "public read" on public.collections for select using (active);
-drop policy if exists "public read" on public.product_collections;
-create policy "public read" on public.product_collections for select using (true);
-
-grant select on public.product_categories, public.collections, public.product_collections to anon, authenticated;
-grant all    on public.product_categories, public.collections, public.product_collections to service_role;
-notify pgrst, 'reload schema';
-```
+The SQL is in [`scripts/migrate_product_categories.sql`](../scripts/migrate_product_categories.sql). The new tables have row level security on with no public access, because only the server reads them.
 
 ## 3. Files to change
 
