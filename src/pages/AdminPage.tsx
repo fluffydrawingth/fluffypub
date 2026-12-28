@@ -427,6 +427,8 @@ function ProductsTab() {
   const [searchQ, setSearchQ] = useState('');
   const [filterArtist, setFilterArtist] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
+  const [filterVisibility, setFilterVisibility] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   useEffect(() => {
     // Load categories from DB (admin sees all, including inactive)
@@ -448,6 +450,7 @@ function ProductsTab() {
     const prArtist = pr.artist_name || pr.artistName || '';
     if (filterArtist && prArtist !== filterArtist) return false;
     if (filterCategory && !prCats.includes(filterCategory)) return false;
+    if (filterVisibility && (filterVisibility === 'visible') !== (pr.status === 'published')) return false;
     if (searchQ.trim()) {
       const q = searchQ.trim().toLowerCase();
       const haystack = [pr.title, prArtist, ...prCats].join(' ').toLowerCase();
@@ -543,6 +546,25 @@ function ProductsTab() {
   };
 
   const del = async (id:string) => { if(!confirm('Delete this product?'))return; await api.deleteProduct(id); load(); };
+
+  // Names come from the products themselves, so removed artists stay filterable.
+  const artistNames = Array.from(new Set<string>(products.map((pr:any) => pr.artist_name || pr.artistName || '').filter(Boolean))).sort();
+  const shownVisible = filteredProducts.filter(pr => pr.status === 'published');
+  const shownHidden = filteredProducts.filter(pr => pr.status !== 'published');
+
+  // Hidden = 'draft': off the shop, but kept here with its orders and downloads.
+  const setVisibility = async (list:any[], visible:boolean) => {
+    if (list.length > 1 && !confirm(`${visible?'Show':'Hide'} ${list.length} products ${visible?'in':'from'} the shop?`)) return;
+    setBulkBusy(true); setMsg('');
+    let failed = 0;
+    for (const pr of list) {
+      const res = await api.updateProduct(pr.id, { status: visible ? 'published' : 'draft' }).catch(() => ({ error: 'network' }));
+      if (res?.error) failed++;
+    }
+    setBulkBusy(false); load();
+    setMsg(failed ? `⚠️ ${failed} of ${list.length} could not be updated.` : `✓ ${list.length} product${list.length!==1?'s':''} ${visible?'now visible':'hidden'}.`);
+    setTimeout(()=>setMsg(''),4000);
+  };
 
   const uploadR2File = async (file: File) => {
     setR2Uploading(true); setR2UploadMsg('');
@@ -800,16 +822,30 @@ function ProductsTab() {
         <select value={filterArtist} onChange={e=>setFilterArtist(e.target.value)}
           style={{padding:'9px 12px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,outline:'none',fontFamily:'inherit',background:'white',cursor:'pointer'}}>
           <option value="">All Artists</option>
-          {artists.map((a:any)=><option key={a.id} value={a.name}>{a.name}</option>)}
+          {artistNames.map(n=><option key={n} value={n}>{n}</option>)}
         </select>
         <select value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}
           style={{padding:'9px 12px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,outline:'none',fontFamily:'inherit',background:'white',cursor:'pointer'}}>
           <option value="">All Categories</option>
           {categories.map(c=><option key={c} value={c}>{c}</option>)}
         </select>
+        <select value={filterVisibility} onChange={e=>setFilterVisibility(e.target.value)}
+          style={{padding:'9px 12px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,outline:'none',fontFamily:'inherit',background:'white',cursor:'pointer'}}>
+          <option value="">Visible + Hidden</option>
+          <option value="visible">Visible only</option>
+          <option value="hidden">Hidden only</option>
+        </select>
         <span style={{fontSize:12,color:'#9ca3af',fontWeight:600,whiteSpace:'nowrap' as const}}>
           Showing {filteredProducts.length} product{filteredProducts.length!==1?'s':''}
         </span>
+        {shownVisible.length>0&&<button onClick={()=>setVisibility(shownVisible,false)} disabled={bulkBusy}
+          style={{padding:'8px 14px',borderRadius:10,border:'1px solid #fcd34d',background:'#fffbeb',cursor:bulkBusy?'default':'pointer',fontSize:12,fontWeight:700,color:'#b45309',fontFamily:'inherit'}}>
+          {bulkBusy?'Saving...':`🙈 Hide all shown (${shownVisible.length})`}
+        </button>}
+        {shownHidden.length>0&&<button onClick={()=>setVisibility(shownHidden,true)} disabled={bulkBusy}
+          style={{padding:'8px 14px',borderRadius:10,border:'1px solid #6ee7b7',background:'#d1fae5',cursor:bulkBusy?'default':'pointer',fontSize:12,fontWeight:700,color:'#065f46',fontFamily:'inherit'}}>
+          {bulkBusy?'Saving...':`👁 Show all shown (${shownHidden.length})`}
+        </button>}
       </div>
 
       <div style={{...card,overflow:'hidden'}}>
@@ -830,10 +866,11 @@ function ProductsTab() {
                 </div>
               </td>
               <td style={{padding:'14px 16px',fontWeight:800,color:'#111827',fontSize:14}}>฿{pr.price_thb > 0 ? Number(pr.price_thb).toLocaleString('th-TH') : pr.price_thb || '—'}</td>
-              <td style={{padding:'14px 16px'}}><Badge color={pr.status==='published'?'#059669':'#6b7280'} bg={pr.status==='published'?'#d1fae5':'#f3f4f6'} text={pr.status==='published'?'Active':'Draft'}/></td>
+              <td style={{padding:'14px 16px'}}><Badge color={pr.status==='published'?'#059669':'#6b7280'} bg={pr.status==='published'?'#d1fae5':'#f3f4f6'} text={pr.status==='published'?'Visible':'Hidden'}/></td>
               <td style={{padding:'14px 16px'}}>
                 <div style={{display:'flex',gap:6}}>
                   <button onClick={()=>startEdit(pr)} style={{padding:'5px 14px',borderRadius:8,border:'1px solid #e5e7eb',background:'white',cursor:'pointer',fontSize:12,fontWeight:600,color:'#374151'}}>Edit</button>
+                  <button onClick={()=>setVisibility([pr],pr.status!=='published')} disabled={bulkBusy} style={{padding:'5px 14px',borderRadius:8,border:'1px solid #fcd34d',background:'#fffbeb',cursor:'pointer',fontSize:12,fontWeight:600,color:'#b45309'}}>{pr.status==='published'?'Hide':'Show'}</button>
                   <button onClick={()=>del(pr.id)} style={{padding:'5px 14px',borderRadius:8,border:'1px solid #fca5a5',background:'#fef2f2',cursor:'pointer',fontSize:12,fontWeight:600,color:'#ef4444'}}>Delete</button>
                 </div>
               </td>
@@ -1603,12 +1640,14 @@ function ArtistsTab() {
   };
 
   const del = async (id:string) => {
-    if(!confirm('Remove this artist? Their products will remain but unassigned.'))return;
-    await api.deleteArtist(id); load();
+    if(!confirm('Remove this artist? All their products will be hidden from the shop. Orders and sales history are kept.'))return;
+    const res = await api.deleteArtist(id);
+    if(res?.error){setMsg('⚠️ '+res.error);}else{setMsg(`✓ Artist removed. Products hidden: ${res?.hidden||0}.`);load();}
+    setTimeout(()=>setMsg(''),4000);
   };
 
   const revoke = async (id:string) => {
-    if(!confirm('Revoke artist access (set this account back to customer)? Their products, orders and sales history are kept.'))return;
+    if(!confirm('Revoke artist access (set this account back to customer)? Their products will be hidden from the shop. Orders and sales history are kept.'))return;
     const res = await api.revokeArtist(id);
     if(res?.error){setMsg('⚠️ '+res.error);}else{setMsg('✓ Artist access revoked.');load();}
     setTimeout(()=>setMsg(''),4000);
@@ -1802,7 +1841,7 @@ function ArtistRequestsTab() {
   };
   // Revoke targets the requesting USER (works for both linked and self-promoted artists).
   const revoke = async (userId: string) => {
-    if (!confirm('Revoke artist access (set this user back to customer)? Their products, orders and sales history are kept.')) return;
+    if (!confirm('Revoke artist access (set this user back to customer)? Their products will be hidden from the shop. Orders and sales history are kept.')) return;
     const res = await api.revokeArtist(userId);
     if (res?.error) { setMsg('⚠️ ' + res.error); return; }
     setMsg('✓ Artist access revoked.'); load();

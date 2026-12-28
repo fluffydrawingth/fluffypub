@@ -535,8 +535,11 @@ module.exports = async function handler(req, res) {
     const ids = [...new Set(items.map(i => i.productId))];
     const { data: products } = await supabase
       .from('products')
-      .select('id,title,image,artist_id,artist_name,digital_download_url,download_instruction')
+      .select('id,title,image,artist_id,artist_name,digital_download_url,download_instruction,status,active')
       .in('id', ids);
+    // A product hidden after it went into someone's cart can't be bought.
+    const unavailable = (products || []).filter(p => p.active === false || p.status !== 'published');
+    if (unavailable.length) return json(res, 400, { error: `No longer available, please remove from your cart: ${unavailable.map(p => p.title).join(', ')}` });
     const productMap = Object.fromEntries((products || []).map(p => [p.id, p]));
 
     // Build order items from CART SNAPSHOT — preserve exact optionType, optionName, price, qty

@@ -1,5 +1,16 @@
 const { supabase, requireAuth, json, jsonPublic } = require('./_lib');
 
+// Takes a removed artist's products off the shop. They become drafts, so orders
+// and download access are untouched and an admin can show them again.
+async function hideArtistProducts(artistId) {
+  const { data, error } = await supabase.from('products')
+    .update({ status: 'draft', updated_at: new Date().toISOString() })
+    .eq('artist_id', artistId)
+    .eq('status', 'published')
+    .select('id');
+  return { hidden: (data || []).length, error };
+}
+
 module.exports = async function handler(req, res) {
   const { action } = req.query;
 
@@ -154,14 +165,15 @@ module.exports = async function handler(req, res) {
     return json(res, 200, { success: true });
   }
 
-  // POST /api/artists?action=revoke&id=<userId> — admin revokes artist access (keeps all history)
+  // POST /api/artists?action=revoke&id=<userId> — admin revokes artist access (keeps all history,
+  // hides their products)
   if (req.method === 'POST' && action === 'revoke') {
     const admin = await requireAuth(req, res, ['admin']);
     if (!admin) return;
     const { id } = req.query;
     if (!id) return json(res, 400, { error: 'user id required' });
     const { data: currentProfile } = await supabase.from('profiles').select('id,role,artist_id,updated_at').eq('id', id).single();
-    // Role back to customer + unlink. Products/orders/sales are intentionally untouched.
+    // Role back to customer + unlink. Orders and sales history are intentionally untouched.
     const { error } = await supabase.from('profiles').update({ role: 'customer', artist_id: null, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) return json(res, 400, { error: error.message });
     // So the user no longer sees the "approved" state in their profile.
@@ -180,7 +192,9 @@ module.exports = async function handler(req, res) {
       }
       return json(res, 400, { error: rErr.message });
     }
-    return json(res, 200, { success: true });
+    const { hidden, error: hideErr } = await hideArtistProducts(id);
+    if (hideErr) return json(res, 500, { error: `Artist access revoked, but their products could not be hidden: ${hideErr.message}. Hide them in Products.` });
+    return json(res, 200, { success: true, hidden });
   }
 
   // DELETE /api/artists?action=delete-request&id=<requestId> — admin permanently deletes a request row
@@ -294,7 +308,7 @@ module.exports = async function handler(req, res) {
       .eq('role', 'artist').order('name');
     // Only real artist profiles — exclude promoted user accounts linked to another artist.
     const realArtists = (artists || []).filter(a => !a.artist_id || a.artist_id === a.id);
-    const { data: products } = await supabase.from('products').select('artist_id').eq('active', true);
+    const { data: products } = await supabase.from('products').select('artist_id').eq('active', true).eq('status', 'published');
     const result = realArtists.map(a => ({
       ...a,
       // Homepage flag and sort_order live in social_links (migration-free)
@@ -391,10 +405,13 @@ module.exports = async function handler(req, res) {
     if (!user) return;
     const { id } = req.query;
     if (!id) return json(res, 400, { error: 'id required' });
+    // Hide the products first: if that fails, the artist is left as they were.
+    const { hidden, error: hideErr } = await hideArtistProducts(id);
+    if (hideErr) return json(res, 500, { error: `Could not hide this artist's products, so the artist was not removed: ${hideErr.message}` });
     // Soft delete: set role back to customer and clear artist fields
     const { error } = await supabase.from('profiles').update({ role: 'customer', artist_slug: null, artist_status: 'inactive' }).eq('id', id);
     if (error) return json(res, 400, { error: error.message });
-    return json(res, 200, { success: true });
+    return json(res, 200, { success: true, hidden });
   }
 
   return json(res, 405, { error: 'Method not allowed' });

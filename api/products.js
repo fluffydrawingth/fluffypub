@@ -19,6 +19,8 @@ module.exports = async function handler(req, res) {
   // GET all products
   if (req.method === 'GET' && !id) {
     const isAdmin = req.query.admin === '1';
+    // This variant includes hidden products, so it is for signed-in admins only.
+    if (isAdmin && !(await requireAuth(req, res, ['admin']))) return;
     const selectCols = isAdmin ? PRODUCT_SELECT : 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at';
     // Admin sees all active products regardless of status (draft, pending, published).
     // Public sees only active+published.
@@ -39,7 +41,8 @@ module.exports = async function handler(req, res) {
       ? supabase.from('products').select('id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at').eq('id', id)
       : supabase.from('products').select('id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at').eq('slug', id);
     const { data, error } = await query.single();
-    if (error || !data) return json(res, 404, { error: 'Not found' });
+    // Hidden and deleted products must not be reachable by direct link either.
+    if (error || !data || data.active === false || data.status !== 'published') return json(res, 404, { error: 'Not found' });
     return json(res, 200, data);
   }
 
