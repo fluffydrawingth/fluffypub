@@ -520,6 +520,31 @@ module.exports = async function handler(req, res) {
   }
 
   // GET all (admin)
+  // GET what is waiting for the admin: slips to check, new unpaid orders (since
+  // the admin last looked), and pending artist and creator requests.
+  if (req.method === 'GET' && action === 'notifications') {
+    const user = await requireAuth(req, res, ['admin']);
+    if (!user) return;
+    const since = new Date(String(req.query.since || ''));
+    const cutoff = isNaN(since.getTime()) ? new Date(Date.now() - 7 * 86400000) : since;
+    const orderCols = 'id,customer_name,total_thb,total_usd,currency,status,created_at,slip_uploaded_at';
+    const requestCols = 'id,username,email,request_date';
+    const [slips, unpaid, artists, creators] = await Promise.all([
+      supabase.from('orders').select(orderCols).eq('status', 'payment_submitted').order('slip_uploaded_at', { ascending: false }),
+      supabase.from('orders').select(orderCols).eq('status', 'pending_payment').order('created_at', { ascending: false }).limit(50),
+      supabase.from('artist_requests').select(requestCols).eq('status', 'pending').order('request_date', { ascending: false }),
+      supabase.from('affiliate_requests').select(requestCols).eq('status', 'pending').order('request_date', { ascending: false }),
+    ]);
+    const failed = slips.error || unpaid.error || artists.error || creators.error;
+    if (failed) return json(res, 500, { error: failed.message });
+    return json(res, 200, {
+      slips: slips.data || [],
+      newOrders: (unpaid.data || []).filter(o => new Date(o.created_at) > cutoff),
+      artistRequests: artists.data || [],
+      creatorRequests: creators.data || [],
+    });
+  }
+
   if (req.method === 'GET' && !action) {
     const user = await requireAuth(req, res, ['admin']);
     if (!user) return;

@@ -296,6 +296,7 @@ export const api = {
   // Theme
   getCategories: () => cfetch('/api/categories', TTL_LONG),
   // Product types for the "Others" section
+  getAdminNotifications: (since: string) => fetch(`/api/orders?action=notifications&since=${encodeURIComponent(since)}`, { headers: h() }).then(r => r.json()),
   getProductTypes: () => cfetch('/api/categories?resource=product-types'),
   saveProductType: (data: { name_en: string; name_th: string }, id?: string) => fetch(`/api/categories?resource=product-types${id ? `&id=${id}` : ''}`, { method: id ? 'PUT' : 'POST', headers: h(), body: JSON.stringify(data) }).then(r => r.json()).then(d => { bust('/api/categories'); bust('/api/products'); return d; }),
   getAdminCategories: () => fetch('/api/categories', { headers: h() }).then(r => r.json()),
@@ -311,3 +312,10 @@ export const api = {
   getTheme: () => cfetch('/api/theme', TTL_LONG),
   saveTheme: (data: any) => fetch('/api/theme', { method: 'PUT', headers: h(), body: JSON.stringify(data) }).then(r => r.json()).then(d => { bust('/api/theme'); return d; }),
 };
+
+// After the admin handles an order or a request, check the notification badges again.
+export const adminChanged = () => window.dispatchEvent(new Event('fluffy:admin-changed'));
+for (const name of ['updateOrder', 'deleteOrder', 'approveArtistRequest', 'rejectArtistRequest', 'deleteArtistRequest', 'approveAffiliate', 'rejectAffiliate', 'deleteAffiliateRequest']) {
+  const call = (api as any)[name];
+  (api as any)[name] = (...args: any[]) => call(...args).then((result: any) => { adminChanged(); return result; });
+}

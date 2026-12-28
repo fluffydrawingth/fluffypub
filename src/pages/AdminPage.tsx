@@ -7,18 +7,20 @@ import { DEFAULT_TRANSLATIONS } from '../lib/lang';
 import { useTheme, ThemeConfig } from '../lib/theme';
 import { useRouter } from '../lib/router';
 import { useAuth } from '../lib/auth';
-import { api } from '../lib/api';
+import { api, adminChanged } from '../lib/api';
 import ImageCropEditor from '../components/ImageCropEditor';
 import HtmlEditor from '../components/HtmlEditor';
 import ColorLabAdminTab from '../components/ColorLabAdminTab';
+import { NotificationsCard, NotificationPopup, useAdminNotifications } from '../components/AdminNotifications';
 
 const ADMIN_EMAIL = 'fluffydrawing.th@gmail.com';
 type Tab = 'dashboard'|'products'|'orders'|'artists'|'artist-requests'|'payouts'|'affiliate-requests'|'affiliates'|'community'|'categories'|'journal'|'free-downloads'|'legal'|'policies'|'theme'|'lang'|'color-lab';
 
-function NavItem({icon,label,active,onClick}:any) {
+function NavItem({icon,label,active,onClick,badge}:any) {
   return (
     <button onClick={onClick} style={{ width:'100%', padding:'11px 16px', borderRadius:12, border:'none', cursor:'pointer', textAlign:'left', display:'flex', alignItems:'center', gap:10, marginBottom:2, background:active?'#fce7f3':'transparent', color:active?'#f472b6':'#6b7280', fontWeight:active?700:500, fontSize:14, fontFamily:'inherit' }}>
-      <span style={{fontSize:16}}>{icon}</span>{label}
+      <span style={{fontSize:16}}>{icon}</span><span style={{flex:1}}>{label}</span>
+      {badge>0&&<span aria-label={`${badge} waiting`} style={{background:'#ef4444',color:'white',borderRadius:12,minWidth:20,height:20,padding:'0 6px',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:800}}>{badge>99?'99+':badge}</span>}
     </button>
   );
 }
@@ -36,6 +38,10 @@ export default function AdminPage() {
     if (user.role !== 'admin' || user.email !== ADMIN_EMAIL) navigate('/');
   }, [user]);
 
+  const notes = useAdminNotifications(!!user && user.role === 'admin' && user.email === ADMIN_EMAIL, tab);
+  // Bumped to reload the Orders list when it is opened again from a notification.
+  const [ordersKey, setOrdersKey] = useState(0);
+
   if (!user || user.role !== 'admin' || user.email !== ADMIN_EMAIL) return null;
 
   const TAB_LABELS: Record<Tab, string> = {
@@ -45,7 +51,10 @@ export default function AdminPage() {
     'color-lab': 'Color Lab',
   };
 
-  const selectTab = (t: Tab) => { setTab(t); setSidebarOpen(false); };
+  const selectTab = (t: Tab) => {
+    if (t === 'orders') { notes.markOrdersSeen(); setOrdersKey(k => k + 1); }
+    setTab(t); setSidebarOpen(false);
+  };
 
   const sidebar = (
     <div style={{ width:220, background:'white', borderRight:'1px solid #f3f4f6', display:'flex', flexDirection:'column', height:'100%', boxShadow:'2px 0 8px rgba(0,0,0,0.04)' }}>
@@ -61,11 +70,11 @@ export default function AdminPage() {
       <nav style={{ flex:1, padding:'0 12px', overflowY:'auto' }}>
         <NavItem icon="📊" label="Dashboard"    active={tab==='dashboard'}  onClick={()=>selectTab('dashboard')} />
         <NavItem icon="📚" label="Products"     active={tab==='products'}   onClick={()=>selectTab('products')} />
-        <NavItem icon="📦" label="Orders"       active={tab==='orders'}     onClick={()=>selectTab('orders')} />
+        <NavItem icon="📦" label="Orders"       active={tab==='orders'}     onClick={()=>selectTab('orders')} badge={notes.count('orders')} />
         <NavItem icon="🎨" label="Artists"      active={tab==='artists'}    onClick={()=>selectTab('artists')} />
-        <NavItem icon="🙋" label="Artist Requests" active={tab==='artist-requests'} onClick={()=>selectTab('artist-requests')} />
+        <NavItem icon="🙋" label="Artist Requests" active={tab==='artist-requests'} onClick={()=>selectTab('artist-requests')} badge={notes.count('artist-requests')} />
         <NavItem icon="💸" label="Artist Payouts"  active={tab==='payouts'}          onClick={()=>selectTab('payouts')} />
-        <NavItem icon="🤝" label="Fluffy Creator Requests" active={tab==='affiliate-requests'} onClick={()=>selectTab('affiliate-requests')} />
+        <NavItem icon="🤝" label="Fluffy Creator Requests" active={tab==='affiliate-requests'} onClick={()=>selectTab('affiliate-requests')} badge={notes.count('affiliate-requests')} />
         <NavItem icon="💵" label="Fluffy Creators"      active={tab==='affiliates'}       onClick={()=>selectTab('affiliates')} />
         <NavItem icon="🌈" label="Community Dashboard"  active={tab==='community'}        onClick={()=>selectTab('community')} />
         <NavItem icon="🏷️" label="Categories"   active={tab==='categories'} onClick={()=>selectTab('categories')} />
@@ -110,11 +119,12 @@ export default function AdminPage() {
           <style>{`@media(min-width:768px){.admin-topbar{display:none!important;}}`}</style>
           <button onClick={()=>setSidebarOpen(v=>!v)} style={{ background:'none', border:'none', cursor:'pointer', padding:6, borderRadius:8, fontSize:20, lineHeight:1 }}>☰</button>
           <span style={{ fontWeight:800, fontSize:16, color:'#111827' }}>{TAB_LABELS[tab]}</span>
+          {notes.notices.length>0&&<button onClick={()=>selectTab('dashboard')} style={{marginLeft:'auto',background:'#fee2e2',border:'none',cursor:'pointer',borderRadius:14,padding:'4px 10px',fontSize:13,fontWeight:800,color:'#b91c1c',fontFamily:'inherit'}}>🔔 {notes.notices.length}</button>}
         </div>
 
-        {tab==='dashboard'  && <DashboardTab />}
+        {tab==='dashboard'  && <><NotificationsCard notices={notes.notices} failed={notes.failed} onOpen={selectTab} /><DashboardTab /></>}
         {tab==='products'   && <ProductsTab />}
-        {tab==='orders'     && <OrdersTab />}
+        {tab==='orders'     && <OrdersTab key={ordersKey} />}
         {tab==='artists'    && <ArtistsTab />}
         {tab==='artist-requests' && <ArtistRequestsTab />}
         {tab==='payouts'         && <ArtistPayoutsTab />}
@@ -130,6 +140,7 @@ export default function AdminPage() {
         {tab==='lang'       && <LanguageCMSTab />}
         {tab==='color-lab'  && <ColorLabAdminTab />}
       </div>
+      <NotificationPopup popup={notes.popup} onOpen={selectTab} onClose={notes.closePopup} />
     </div>
   );
 }
@@ -1071,7 +1082,7 @@ function OrdersTab() {
       const r = await fetch(`/api/orders?action=pay&id=${selected.id}`,{method:'POST',headers:{Authorization:`Bearer ${token}`}});
       const updated = await r.json();
       if (updated.error) setMsg('⚠️ '+updated.error);
-      else { setOrders(prev=>prev.map(o=>o.id===selected.id?updated:o)); setSelected(updated); setMsg('✓ Marked as paid!'); await loadEmailLogs(selected.id); }
+      else { setOrders(prev=>prev.map(o=>o.id===selected.id?updated:o)); setSelected(updated); setMsg('✓ Marked as paid!'); adminChanged(); await loadEmailLogs(selected.id); }
     } catch { setMsg('⚠️ Failed.'); }
     setMarking(false); setTimeout(()=>setMsg(''),4000);
   };
@@ -1089,6 +1100,7 @@ function OrdersTab() {
       // Safe JSON parse — Vercel may return non-JSON on timeout even if the action succeeded
       let updated: any = null;
       try { updated = await r.json(); } catch {}
+      adminChanged();
       if (updated?.error) {
         setMsg('⚠️ ' + updated.error);
       } else {
