@@ -1,6 +1,7 @@
 // /api/orders
 const { supabase, requireAuth, getUser, json, getThemeBranding } = require('./_lib');
 const { priceOrder } = require('./_pricing');
+const { withSections } = require('./_sections');
 const crypto = require('crypto');
 
 const SITE = process.env.SITE_URL || 'https://fluffypub.com';
@@ -537,11 +538,11 @@ module.exports = async function handler(req, res) {
     const ids = [...new Set(items.map(i => i?.productId))];
     const { data: products, error: productsError } = await supabase
       .from('products')
-      .select('id,title,image,artist_id,artist_name,status,active,type,is_digital,variants,price_thb,price_usd')
+      .select('id,title,image,artist_id,artist_name,status,active,type,is_digital,variants,price_thb,price_usd,product_category_id,affiliate_commission_thb')
       .in('id', ids);
     if (productsError) return json(res, 500, { error: productsError.message });
     const currency = reqCurrency === 'USD' ? 'USD' : 'THB';
-    const priced = priceOrder(items, products, currency);
+    const priced = priceOrder(items, await withSections(products), currency);
     if (priced.error) return json(res, 400, { error: priced.error });
 
     const orderItems = priced.lines.map(({ product, ...line }) => ({
@@ -564,6 +565,14 @@ module.exports = async function handler(req, res) {
 
     const authUser = await getUser(req);
 
+    // A creator earns a set amount once per order that has coloring books, plus
+    // the amount entered on each "others" product, per item.
+    const hasBooks = priced.lines.some(l => l.optionType === 'physical' && l.product.shop_section !== 'others');
+    const othersEarning = priced.lines
+      .filter(l => l.optionType === 'physical' && l.product.shop_section === 'others')
+      .reduce((s, l) => s + Number(l.product.affiliate_commission_thb || 0) * l.qty, 0);
+    const creatorEarns = perOrder => (hasBooks ? perOrder : 0) + othersEarning;
+
     // ── Affiliate code (physical-only, THB-only, flat discount, validated server-side) ──
     let affiliate = null;        // { code, user_id, discount_thb, commission_thb }
     if (affiliateCode && reqCurrency !== 'USD') {
@@ -581,7 +590,7 @@ module.exports = async function handler(req, res) {
       // off-switch is the admin deactivating/deleting the code (the .eq('active', true)
       // check above). One affiliate code per order is still enforced (single field).
       const discount = Math.min(Number(codeRow.discount_amount || 0), physicalSubtotalTHB);
-      affiliate = { code, user_id: codeRow.user_id, discount_thb: discount, commission_thb: Number(codeRow.affiliate_commission || 0) };
+      affiliate = { code, user_id: codeRow.user_id, discount_thb: discount, commission_thb: creatorEarns(Number(codeRow.affiliate_commission || 0)) };
     }
 
     // ── Fluffy Creator referral (?ref=<creatorId>) — commission only, NO discount ──
@@ -594,7 +603,7 @@ module.exports = async function handler(req, res) {
       if (creator && creator.affiliate_enabled) {
         const { data: codes } = await supabase.from('affiliate_codes').select('affiliate_commission').eq('user_id', refCreatorId).eq('active', true).limit(1);
         const commission = (codes && codes.length) ? Number(codes[0].affiliate_commission || 0) : 20;
-        affiliate = { code: null, user_id: refCreatorId, discount_thb: 0, commission_thb: commission };
+        affiliate = { code: null, user_id: refCreatorId, discount_thb: 0, commission_thb: creatorEarns(commission) };
       }
     }
 

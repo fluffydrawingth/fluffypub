@@ -15,6 +15,8 @@ export default function ProductsPage({ section = 'books' }: { section?: 'books' 
   const [allProducts, setAllProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<{ name: string; slug: string; icon: string; icon_type: string }[]>([]);
   const [category, setCategory] = useState(route.params?.category || 'All');
+  const [types, setTypes] = useState<any[]>([]);
+  const [typeId, setTypeId] = useState('All');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('featured');
   const p = theme.primaryColor;
@@ -34,6 +36,7 @@ export default function ProductsPage({ section = 'books' }: { section?: 'books' 
     api.getCategories().then((d: any) => {
       if (Array.isArray(d)) setCategories(d);
     });
+    if (others) api.getProductTypes().then((d: any) => { if (Array.isArray(d)) setTypes(d); });
   }, []);
 
   // Pre-select category when arriving from a homepage category link (/products?cat=…)
@@ -55,6 +58,7 @@ export default function ProductsPage({ section = 'books' }: { section?: 'books' 
   const searchTerm = search.trim().toLowerCase();
 
   let filtered = physicalOnly.filter(prod => {
+    if (others && typeId !== 'All' && prod.product_category_id !== typeId) return false;
     if (!others && category !== 'All') {
       const prodCats: string[] = prod.categories && prod.categories.length ? prod.categories : (prod.category ? [prod.category] : []);
       if (!prodCats.includes(category)) return false;
@@ -135,6 +139,21 @@ export default function ProductsPage({ section = 'books' }: { section?: 'books' 
             <option value="price_desc">{tRaw('ราคา สูง-ต่ำ','Price: High–Low')}</option>
           </select>
         </div>
+
+        {/* Product types (others only), showing the ones that have items */}
+        {others && physicalOnly.length > 0 && <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' as const }}>
+          <button style={selStyle(typeId === 'All')} onClick={() => setTypeId('All')}>
+            {tRaw('ทั้งหมด','All')} ({physicalOnly.length})
+          </button>
+          {types.map(type => {
+            const count = physicalOnly.filter(prod => prod.product_category_id === type.id).length;
+            return count > 0 && (
+              <button key={type.id} style={selStyle(typeId === type.id)} onClick={() => setTypeId(type.id)}>
+                {tRaw(type.name_th, type.name_en)} ({count})
+              </button>
+            );
+          })}
+        </div>}
 
         {/* Coloring themes (books only) */}
         {!others && <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' as const }}>

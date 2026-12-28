@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { shippingFee } from './shop';
 
 export interface CartItem {
   id: string;
@@ -13,6 +14,7 @@ export interface CartItem {
   unitPriceTHB: number;
   unitPriceUSD: number | null;
   qty: number;
+  shopSection?: 'books' | 'others';
 }
 
 interface CartCtx {
@@ -79,8 +81,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const subtotalTHB = items.reduce((s, i) => s + i.unitPriceTHB * i.qty, 0);
 
-  const physicalQty = items.filter(i => i.optionType === 'physical').reduce((s, i) => s + i.qty, 0);
-  const shippingTHB = physicalQty === 0 ? 0 : physicalQty === 1 ? 25 : 0;
+  const shippingTHB = shippingFee(items);
 
   const totalTHB = subtotalTHB + shippingTHB;
   const totalCount = items.reduce((s, i) => s + i.qty, 0);

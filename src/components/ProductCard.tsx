@@ -58,7 +58,7 @@ export default function ProductCard({ product, priority = false }: { product: an
       const k = `${product.id}::${o.id}`;
       if (cartKeys.includes(k)) { increment(product.id, o.id); return; }
       if (o.priceTHB <= 0) return;
-      add({ id: product.id, title, image: product.image, coverImageUrl: product.cover_image_url || undefined, artist, slug: product.slug, optionId: o.id, optionName: o.name, optionType: o.type, unitPriceTHB: o.priceTHB, unitPriceUSD: o.priceUSD });
+      add({ id: product.id, title, image: product.image, coverImageUrl: product.cover_image_url || undefined, artist, slug: product.slug, optionId: o.id, optionName: o.name, optionType: o.type, unitPriceTHB: o.priceTHB, unitPriceUSD: o.priceUSD, shopSection: product.shop_section });
       return;
     }
     setModal(true);
@@ -69,7 +69,7 @@ export default function ProductCard({ product, priority = false }: { product: an
     const k = `${product.id}::${o.id}`;
     if (cartKeys.includes(k)) { increment(product.id, o.id); }
     else if (o.priceTHB > 0) {
-      add({ id: product.id, title, image: product.image, coverImageUrl: product.cover_image_url || undefined, artist, slug: product.slug, optionId: o.id, optionName: o.name, optionType: o.type, unitPriceTHB: o.priceTHB, unitPriceUSD: o.priceUSD });
+      add({ id: product.id, title, image: product.image, coverImageUrl: product.cover_image_url || undefined, artist, slug: product.slug, optionId: o.id, optionName: o.name, optionType: o.type, unitPriceTHB: o.priceTHB, unitPriceUSD: o.priceUSD, shopSection: product.shop_section });
     }
     setModal(false);
   };

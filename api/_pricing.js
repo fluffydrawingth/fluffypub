@@ -22,6 +22,21 @@ function findOption(product, item) {
   return { name: variant.name || item.optionName || '', thb: firstPositive(variant.price_thb, product.price_thb), usd: firstPositive(variant.price_usd, product.price_usd) };
 }
 
+// Same rule as src/lib/shop.ts: change them together.
+// Coloring books only: one book pays 25, two or more ship free.
+// Any "others" item: one flat fee, unless two or more books already ship it free.
+const SHIPPING_BOOK_THB = 25;
+const SHIPPING_OTHERS_THB = 25;
+function shippingFee(lines) {
+  const qty = section => lines
+    .filter(l => l.optionType === 'physical' && (l.product.shop_section === 'others') === (section === 'others'))
+    .reduce((s, l) => s + l.qty, 0);
+  const books = qty('books');
+  if (books >= 2) return 0;
+  if (qty('others') > 0) return SHIPPING_OTHERS_THB;
+  return books === 1 ? SHIPPING_BOOK_THB : 0;
+}
+
 // Returns { error } or { lines, subtotal_thb, shipping_thb, total_thb, total_usd }.
 function priceOrder(items, products, currency) {
   const isUSD = currency === 'USD';
@@ -54,9 +69,8 @@ function priceOrder(items, products, currency) {
   }
 
   const sum = key => money(lines.reduce((s, l) => s + l[key] * l.qty, 0));
-  const physicalQty = lines.filter(l => l.optionType === 'physical').reduce((s, l) => s + l.qty, 0);
   const subtotal_thb = sum('unitPriceTHB');
-  const shipping_thb = physicalQty === 1 ? 25 : 0;
+  const shipping_thb = shippingFee(lines);
   return {
     lines,
     subtotal_thb,

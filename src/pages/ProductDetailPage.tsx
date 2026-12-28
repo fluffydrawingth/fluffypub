@@ -9,7 +9,7 @@ import { useLang } from '../lib/lang';
 import { useFavorites } from '../lib/favorites';
 import { useAuth } from '../lib/auth';
 import { absoluteUrl, breadcrumbSchema, cleanText, useSEO } from '../lib/seo';
-import { isOthers, isPhysicalProduct } from '../lib/shop';
+import { isOthers, isPhysicalProduct, SHIPPING_OTHERS_THB } from '../lib/shop';
 
 export default function ProductDetailPage({ slug }: { slug: string }) {
   const { theme } = useTheme();
@@ -173,7 +173,7 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
     if (items.some(i => `${i.id}::${i.optionId}` === k)) {
       increment(product.id, opt.id);
     } else {
-      add({ id: product.id, title, image: product.image, coverImageUrl: product.cover_image_url || undefined, artist: product.artistName || product.artist_name || product.artist || '', slug: product.slug, optionId: opt.id, optionName: opt.name, optionType: opt.type, unitPriceTHB: opt.priceTHB, unitPriceUSD: opt.priceUSD });
+      add({ id: product.id, title, image: product.image, coverImageUrl: product.cover_image_url || undefined, artist: product.artistName || product.artist_name || product.artist || '', slug: product.slug, optionId: opt.id, optionName: opt.name, optionType: opt.type, unitPriceTHB: opt.priceTHB, unitPriceUSD: opt.priceUSD, shopSection: product.shop_section });
     }
   };
 
@@ -316,7 +316,9 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
             {/* Shipping note */}
             {(product.is_physical||product.type==='physical') && (
               <div style={{marginTop:10,fontSize:14,color:'#6b7280',background:'#f9fafb',borderRadius:10,padding:'7px 11px'}}>
-                📦 {tRaw('ซื้อ 1 เล่ม +฿25 / 2 เล่มขึ้นไป ส่งฟรี','1 book +฿25 shipping · 2+ books free shipping')}
+                📦 {isOthers(product)
+                  ? tRaw(`ค่าจัดส่ง ฿${SHIPPING_OTHERS_THB} ต่อคำสั่งซื้อ`, `฿${SHIPPING_OTHERS_THB} shipping per order`)
+                  : tRaw('ซื้อ 1 เล่ม +฿25 / 2 เล่มขึ้นไป ส่งฟรี','1 book +฿25 shipping · 2+ books free shipping')}
               </div>
             )}
           </div>

@@ -1,32 +1,28 @@
 // /api/products, /api/products?id=xxx
 const { supabase, requireAuth, getUser, json, jsonPublic } = require('./_lib');
+const { BOOKS_SLUG, bookCategoryId, withSections } = require('./_sections');
 
-const PRODUCT_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at,product_category_id,artist_physical_royalty_thb,digital_platform_fee_thb,digital_platform_fee_usd,digital_artist_royalty_percent,commission_enabled,creator_commission_percent,minimum_price_thb,minimum_price_usd';
+const PRODUCT_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at,product_category_id,artist_physical_royalty_thb,digital_platform_fee_thb,digital_platform_fee_usd,digital_artist_royalty_percent,commission_enabled,creator_commission_percent,minimum_price_thb,minimum_price_usd,affiliate_commission_thb';
 // What anyone can see. No download links, file keys, royalty or commission settings.
 const PUBLIC_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,physical_stock,variants,title_th,title_en,price_thb,price_usd,file_size,file_type,created_at,product_category_id';
 
-// The shop has two sections for printed goods: coloring books, and everything
-// else ("others"). A product with no shop category yet counts as a coloring book.
-async function withSections(rows) {
-  const { data } = await supabase.from('product_categories').select('id').eq('slug', 'coloring-books').single();
-  const bookId = data?.id;
-  return (rows || []).map(p => ({
-    ...p,
-    shop_section: bookId && p.product_category_id && p.product_category_id !== bookId ? 'others' : 'books',
-  }));
-}
-
-async function categoryIdFor(section) {
-  const slug = section === 'others' ? 'others' : 'coloring-books';
-  if (section === 'others') {
-    // Created the first time it is needed; does nothing afterwards.
-    await supabase.from('product_categories').upsert(
-      { slug: 'others', name_th: 'สินค้าอื่นๆ', name_en: 'Others', sort_order: 5 },
-      { onConflict: 'slug', ignoreDuplicates: true },
-    );
+// Where a saved product is listed. "Others" items need a product type and their
+// own artist royalty and creator amount: the coloring book defaults do not apply.
+async function shopFields(body) {
+  if (body.shop_section !== 'others') {
+    const id = await bookCategoryId();
+    return id ? { product_category_id: id } : { error: 'Coloring book category not found' };
   }
-  const { data } = await supabase.from('product_categories').select('id').eq('slug', slug).single();
-  return data?.id || null;
+  const { data: type } = await supabase.from('product_categories').select('id,slug,name_en').eq('id', body.product_category_id || null).single();
+  if (!type || type.slug === BOOKS_SLUG) return { error: 'Choose a product type.' };
+  const royalty = Number(body.artist_physical_royalty_thb ?? NaN);
+  const creator = Number(body.affiliate_commission_thb ?? NaN);
+  if (!(royalty >= 0)) return { error: 'Enter the artist royalty per item (0 if none).' };
+  if (!(creator >= 0)) return { error: 'Enter the Fluffy Creator earning per item (0 if none).' };
+  return {
+    product_category_id: type.id, category: type.name_en, categories: [type.name_en],
+    artist_physical_royalty_thb: royalty, affiliate_commission_thb: creator,
+  };
 }
 
 module.exports = async function handler(req, res) {
@@ -79,8 +75,10 @@ module.exports = async function handler(req, res) {
     const user = await requireAuth(req, res, ['admin']);
     if (!user) return;
     const { title, price, category, categories, description = '', rich_description, image = '🎨', cover_image_url, type, is_physical = false, is_digital = true, pages = 0, tags = [], original_price, status = 'published', digital_download_url, download_instruction, physical_stock = 0, shipping_required = false, shipping_note = '', artist_id, title_th, title_en, price_thb, price_usd, description_th, description_en, r2_key, r2_file_name, file_size, file_type, artist_physical_royalty_thb, digital_artist_royalty_percent, commission_enabled, creator_commission_percent, minimum_price_thb, minimum_price_usd, shop_section } = req.body || {};
-    // Items in "others" do not need a coloring theme.
-    const theme = category || (shop_section === 'others' ? 'Others' : '');
+    const shop = await shopFields(req.body || {});
+    if (shop.error) return json(res, 400, { error: shop.error });
+    // Items in "others" use their product type instead of a coloring theme.
+    const theme = shop.category || category;
     // derive type from checkboxes if not provided
     // DB constraint: type only allows 'digital' or 'physical'
     // Use is_physical/is_digital boolean fields for 'both' products
@@ -105,8 +103,9 @@ module.exports = async function handler(req, res) {
       price: parseFloat(price),
       original_price: original_price ? parseFloat(original_price) : null,
       artist_id: finalArtistId, artist_name: artistName, artist_slug: artistSlug,
-      category: theme, categories: categories && categories.length ? categories : [theme],
-      product_category_id: await categoryIdFor(shop_section),
+      category: theme, categories: shop.categories || (categories && categories.length ? categories : [theme]),
+      product_category_id: shop.product_category_id,
+      affiliate_commission_thb: shop.affiliate_commission_thb ?? null,
       description, rich_description: rich_description || null,
       image, cover_image_url: cover_image_url || null,
       type: finalType, is_physical: Boolean(is_physical), is_digital: Boolean(is_digital),
@@ -145,10 +144,9 @@ module.exports = async function handler(req, res) {
     const updates = { updated_at: new Date().toISOString() };
     allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
     if (req.body.shop_section !== undefined) {
-      const categoryId = await categoryIdFor(req.body.shop_section);
-      if (!categoryId) return json(res, 500, { error: 'Shop section not found' });
-      updates.product_category_id = categoryId;
-      if (req.body.shop_section === 'others' && !updates.category) updates.category = 'Others';
+      const shop = await shopFields(req.body);
+      if (shop.error) return json(res, 400, { error: shop.error });
+      Object.assign(updates, shop);
     }
     // Recalculate type string from boolean fields
     if (updates.is_physical !== undefined || updates.is_digital !== undefined) {

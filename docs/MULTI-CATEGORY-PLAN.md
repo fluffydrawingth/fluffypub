@@ -11,8 +11,19 @@ is either a Coloring Book or Others. "Others" is a `product_categories` row with
 `others`, created the first time an item is saved there. The Shop dropdown, homepage
 category cards, per-category attributes and collections below were not built.
 
-Before selling an Others item, decide its shipping price, artist royalty and creator
-commission; it currently follows the coloring book rules.
+Rules for Others items (they do not use the coloring book defaults):
+
+- **Type:** each has a product type (Stickers, Pin Badges, Postcards, ...), managed in
+  Admin → Categories.
+- **Artist royalty and Fluffy Creator earning:** entered in ฿ per item on each product,
+  both required, the same for every variant.
+- **Shipping:** one flat ฿25 per order. An order with two or more coloring books ships
+  free, including any Others items in it. The amount is set in `api/_pricing.js` and
+  `src/lib/shop.ts`.
+- **Creator earning per order:** the usual amount once if the order has a coloring book,
+  plus the per-item amounts of Others products.
+- **Not decided yet:** whether the ฿10 code discount (orders of ฿200 or more) should
+  count Others items. It currently counts any physical item.
 
 ## Decisions needed before building
 

@@ -295,6 +295,9 @@ export const api = {
 
   // Theme
   getCategories: () => cfetch('/api/categories', TTL_LONG),
+  // Product types for the "Others" section
+  getProductTypes: () => cfetch('/api/categories?resource=product-types'),
+  saveProductType: (data: { name_en: string; name_th: string }, id?: string) => fetch(`/api/categories?resource=product-types${id ? `&id=${id}` : ''}`, { method: id ? 'PUT' : 'POST', headers: h(), body: JSON.stringify(data) }).then(r => r.json()).then(d => { bust('/api/categories'); bust('/api/products'); return d; }),
   getAdminCategories: () => fetch('/api/categories', { headers: h() }).then(r => r.json()),
   getPages: () => fetch('/api/pages', { headers: h() }).then(r => r.json()),
   getPage: (slug: string) => cfetch(`/api/pages?slug=${slug}`, TTL_LONG),

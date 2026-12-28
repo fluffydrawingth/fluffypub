@@ -1,7 +1,48 @@
 const { supabase, requireAuth, json } = require('./_lib');
 
+// Product types for the "Others" shop section (sticker, pin badge, postcard...).
+// They live in product_categories; "categories" below are the coloring themes.
+async function productTypes(req, res) {
+  const { id } = req.query;
+  if (req.method === 'GET') {
+    // Added for shops set up before postcards were a type; does nothing afterwards.
+    await supabase.from('product_categories').upsert(
+      { slug: 'postcards', name_th: 'โปสการ์ด', name_en: 'Postcards', sort_order: 4 },
+      { onConflict: 'slug', ignoreDuplicates: true },
+    );
+    const { data, error } = await supabase.from('product_categories').select('id,slug,name_th,name_en,sort_order').order('sort_order');
+    if (error) return json(res, 400, { error: error.message });
+    return json(res, 200, (data || []).filter(t => t.slug !== 'coloring-books'));
+  }
+
+  const user = await requireAuth(req, res, ['admin']); if (!user) return;
+  const name_en = String(req.body?.name_en || '').trim();
+  const name_th = String(req.body?.name_th || '').trim() || name_en;
+  if (!name_en) return json(res, 400, { error: 'English name required' });
+
+  if (req.method === 'POST') {
+    const slug = name_en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || `type-${Date.now().toString(36)}`;
+    const { data, error } = await supabase.from('product_categories').insert({ slug, name_en, name_th, sort_order: 10 }).select().single();
+    if (error) return json(res, 400, { error: /duplicate/i.test(error.message) ? 'That type already exists.' : error.message });
+    return json(res, 201, data);
+  }
+
+  if (req.method === 'PUT' && id) {
+    const { data: type } = await supabase.from('product_categories').select('slug').eq('id', id).single();
+    if (!type || type.slug === 'coloring-books') return json(res, 404, { error: 'Not found' });
+    const { data, error } = await supabase.from('product_categories').update({ name_en, name_th, updated_at: new Date().toISOString() }).eq('id', id).select().single();
+    if (error) return json(res, 400, { error: error.message });
+    // Products show the type name, so rename it on them too.
+    await supabase.from('products').update({ category: name_en, categories: [name_en] }).eq('product_category_id', id);
+    return json(res, 200, data);
+  }
+
+  return json(res, 405, { error: 'Method not allowed' });
+}
+
 module.exports = async function handler(req, res) {
   const { id } = req.query;
+  if (req.query.resource === 'product-types') return productTypes(req, res);
 
   // GET all active categories (public)
   if (req.method === 'GET' && !id) {
