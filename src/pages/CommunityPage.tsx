@@ -525,7 +525,7 @@ function UploadForm({ theme, p, tRaw, onPosted, user }: any) {
   useEffect(() => {
     const q = prodQuery.trim().toLowerCase();
     if (!q) { setProdResults([]); return; }
-    setProdResults(allProducts.filter(pr => (pr.title || '').toLowerCase().includes(q)).slice(0, 6));
+    setProdResults(allProducts.filter(pr => pr.shop_section !== 'others' && (pr.title || '').toLowerCase().includes(q)).slice(0, 6));
   }, [prodQuery, allProducts]);
   // External book autocomplete (debounced)
   useEffect(() => {

@@ -110,7 +110,7 @@ export default function ProductCard({ product, priority = false }: { product: an
           </button>
         </div>
         <div style={{ padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', flex: 1 }}>
-          <div style={{ fontSize: 12.5, color: p, fontWeight: 800, marginBottom: 4 }}>{artist}{artist && product.category ? ' · ' : ''}{product.category}</div>
+          <div style={{ fontSize: 12.5, color: p, fontWeight: 800, marginBottom: 4 }}>{artist}{artist && product.category && product.category !== 'Others' ? ' · ' : ''}{product.category !== 'Others' && product.category}</div>
           <div onClick={() => navigate(`/products/${product.slug}`)} style={{ fontSize: 16, fontWeight: 900, color: theme.textColor, marginBottom: 9, lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as any, flex: 1 }}>
             {title}
           </div>

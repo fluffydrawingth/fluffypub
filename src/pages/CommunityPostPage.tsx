@@ -76,7 +76,7 @@ export default function CommunityPostPage({ postId }: { postId: string }) {
   useEffect(() => {
     const q = eProdQuery.trim().toLowerCase();
     if (!q) { setEProdResults([]); return; }
-    setEProdResults(eAllProducts.filter(pr => (pr.title || '').toLowerCase().includes(q)).slice(0, 6));
+    setEProdResults(eAllProducts.filter(pr => pr.shop_section !== 'others' && (pr.title || '').toLowerCase().includes(q)).slice(0, 6));
   }, [eProdQuery, eAllProducts]);
 
   useEffect(() => {

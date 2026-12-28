@@ -9,6 +9,7 @@ import { useLang } from '../lib/lang';
 import { useFavorites } from '../lib/favorites';
 import { useAuth } from '../lib/auth';
 import { absoluteUrl, breadcrumbSchema, cleanText, useSEO } from '../lib/seo';
+import { isOthers, isPhysicalProduct } from '../lib/shop';
 
 export default function ProductDetailPage({ slug }: { slug: string }) {
   const { theme } = useTheme();
@@ -76,6 +77,12 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
 
   const p = theme.primaryColor;
   const title = product ? ((lang === 'th' && product.title_th) ? product.title_th : product.title) : 'Product';
+  // The shop page this product is listed on
+  const section = product && !isPhysicalProduct(product)
+    ? { path: '/digital-products', name: 'Digital Products', th: 'สินค้าดิจิทัล' }
+    : product && isOthers(product)
+      ? { path: '/others', name: 'Others', th: 'สินค้าอื่นๆ' }
+      : { path: '/products', name: 'Coloring Books', th: 'สมุดระบายสี' };
   const description = product ? ((lang === 'th' && product.description_th) ? product.description_th : product.description) : '';
   const priceTHB = Number(product?.price_thb) || 0;
   const priceUSD = Number(product?.price_usd) || null;
@@ -103,7 +110,7 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
           url: `${window.location.origin}/#/products/${product?.slug || slug}`,
         },
       },
-      breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'Shop', path: '/products' }, { name: title, path: `/products/${product?.slug || slug}` }]),
+      breadcrumbSchema([{ name: 'Home', path: '/' }, { name: section.name, path: section.path }, { name: title, path: `/products/${product?.slug || slug}` }]),
     ] : [],
   });
 
@@ -191,7 +198,7 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
       <div style={{maxWidth:1200,margin:'0 auto',padding:'12px 16px',fontSize:14.5,color:theme.textColor+'66'}}>
         <button onClick={()=>navigate('/')} style={{background:'none',border:'none',cursor:'pointer',color:'inherit',fontFamily:theme.fontFamily,fontSize:14.5}}>Home</button>
         {' > '}
-        <button onClick={()=>navigate('/products')} style={{background:'none',border:'none',cursor:'pointer',color:'inherit',fontFamily:theme.fontFamily,fontSize:14.5}}>{t('shop')}</button>
+        <button onClick={()=>navigate(section.path)} style={{background:'none',border:'none',cursor:'pointer',color:'inherit',fontFamily:theme.fontFamily,fontSize:14.5}}>{tRaw(section.th, section.name)}</button>
         {' > '}<strong style={{color:theme.textColor}}>{title}</strong>
       </div>
 
@@ -214,8 +221,8 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
                   {product.artistName||product.artist_name||product.artist}
                 </button>
               ) : null}
-              {(product.artistName||product.artist_name) && product.category ? ' · ' : ''}
-              {product.category}
+              {(product.artistName||product.artist_name) && product.category && product.category !== 'Others' ? ' · ' : ''}
+              {product.category !== 'Others' && product.category}
             </div>
             <h1 style={{fontSize:32,fontWeight:900,color:theme.textColor,margin:'0 0 12px',lineHeight:1.25}}>{title}</h1>
 

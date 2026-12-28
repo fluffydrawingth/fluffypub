@@ -81,7 +81,7 @@ function ProtectedRoute({ roles = [], requireAffiliate, children }: { roles?: st
 }
 
 // Paths blocked during maintenance (public-facing content only)
-const MAINTENANCE_BLOCKED: string[] = ['/','/products','/digital-products','/free-downloads','/artists','/pages','/cart','/checkout'];
+const MAINTENANCE_BLOCKED: string[] = ['/','/products','/others','/digital-products','/free-downloads','/artists','/pages','/cart','/checkout'];
 
 function isMaintBlocked(path: string): boolean {
   if (MAINTENANCE_BLOCKED.includes(path)) return true;
@@ -110,7 +110,8 @@ function AppContent() {
 
   const seoByPath: Record<string, { title: string; description: string; path: string; robots?: string }> = {
     '/': { title: 'FluffyPub', description: 'Cozy coloring books, printable downloads, artists, Fluffy Journal stories, and a warm coloring community.', path: '/' },
-    '/products': { title: 'Shop Coloring Books', description: 'Shop cozy coloring books and creative products from FluffyPub artists.', path: '/products' },
+    '/products': { title: 'Coloring Books', description: 'Shop cozy coloring books from FluffyPub artists.', path: '/products' },
+    '/others': { title: 'Others', description: 'Stickers, badges and cozy gifts from FluffyPub artists.', path: '/others' },
     '/digital-products': { title: 'Digital Coloring Downloads', description: 'Browse digital coloring downloads and printable creative files.', path: '/digital-products' },
     '/artists': { title: 'Artists', description: 'Meet the artists and creators behind FluffyPub coloring books and downloads.', path: '/artists' },
     '/journal': { title: 'Fluffy Journal', description: 'Coloring tips, favorite tools, cozy recommendations, and creative stories from FluffyPub.', path: '/journal' },
@@ -131,7 +132,8 @@ function AppContent() {
       case '/creative-tools/color-lab': return <ColorLabPage />;
       case '/pages': return <PagesIndexPage />;
       case '/pages/:slug': return <CmsPage slug={route.params?.slug||''} />;
-      case '/products': return <ProductsPage />;
+      case '/products': return <ProductsPage key="books" />;
+      case '/others': return <ProductsPage key="others" section="others" />;
       case '/digital-products': return <DigitalProductsPage />;
       case '/products/:slug': return <ProductDetailPage slug={route.params?.slug||''} />;
       case '/cart': return <CartPage />;

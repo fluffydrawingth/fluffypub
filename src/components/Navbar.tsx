@@ -4,6 +4,8 @@ import { useCart } from '../lib/cart';
 import { useRouter } from '../lib/router';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
+import { api } from '../lib/api';
+import { isOthers, isPhysicalProduct } from '../lib/shop';
 
 export default function Navbar() {
   const { theme } = useTheme();
@@ -13,6 +15,14 @@ export default function Navbar() {
   const { lang, setLang, t, currency, setCurrency } = useLang();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [navOpen, setNavOpen] = React.useState(false);
+
+  // "Others" appears in the menu only once there is something to buy in it.
+  const [hasOthers, setHasOthers] = React.useState(false);
+  React.useEffect(() => {
+    api.getProducts()
+      .then((d: any) => setHasOthers(Array.isArray(d) && d.some(x => isPhysicalProduct(x) && isOthers(x))))
+      .catch(() => {});
+  }, [route.path]);
 
   // Routes where currency must be locked (order already placed)
   const lockedRoutes = ['/checkout', '/guest-order', '/account/orders'];
@@ -44,8 +54,9 @@ export default function Navbar() {
     lang === 'th' ? (lb[thKey] || lb[enKey] || fallbackEn) : (lb[enKey] || fallbackEn);
 
   const navLinks = [
-    [tl('nav_shop', 'nav_shop_th', t('shop')), '/products'],
+    [tl('nav_books', 'nav_books_th', lang === 'th' ? 'สมุดระบายสี' : 'Coloring Books'), '/products'],
     [t('digital_products'), '/digital-products'],
+    ...(hasOthers ? [[tl('nav_others', 'nav_others_th', lang === 'th' ? 'สินค้าอื่นๆ' : 'Others'), '/others']] : []),
     [lang === 'th' ? '⬇️ ฟรี' : '⬇️ Free', '/free-downloads'],
     [lang === 'th' ? '🌈 ชุมชน' : '🌈 Community', '/community'],
     [tl('nav_artists', 'nav_artists_th', t('artists')), '/artists'],
@@ -66,7 +77,7 @@ export default function Navbar() {
         .nb-links { display:flex; gap:4; align-items:center; }
         .nb-hamburger { display:none !important; }
         .nb-mobile-menu { display:none; }
-        @media(max-width:980px){
+        @media(max-width:1179px){
           .nb-links { display:none !important; }
           .nb-hamburger { display:flex !important; }
           .nb-mobile-menu { display:block; }
@@ -87,7 +98,7 @@ export default function Navbar() {
         {/* Desktop nav */}
         <div className="nb-links" style={{ display:'flex', gap:4, alignItems:'center', flexWrap:'nowrap' }}>
           {navLinks.map(([label,path])=>(
-            <button key={path} onClick={()=>navigate(path)} style={{ background:'none', border:'none', cursor:'pointer', padding:'7px 12px', borderRadius:18, fontSize:14.5, fontWeight:700, color:isActive(path)?p:theme.textColor, backgroundColor:isActive(path)?p+'15':'transparent', fontFamily:theme.fontFamily, whiteSpace:'nowrap' }}>
+            <button key={path} onClick={()=>navigate(path)} style={{ background:'none', border:'none', cursor:'pointer', padding:'7px 9px', borderRadius:18, fontSize:14, fontWeight:700, color:isActive(path)?p:theme.textColor, backgroundColor:isActive(path)?p+'15':'transparent', fontFamily:theme.fontFamily, whiteSpace:'nowrap' }}>
               {label}
             </button>
           ))}
@@ -101,7 +112,7 @@ export default function Navbar() {
           )}
           {user ? (
             <div style={{ position:'relative' }}>
-              <button onClick={()=>setMenuOpen(x=>!x)} style={{ background:p+'15', border:`1.5px solid ${p}30`, cursor:'pointer', padding:'6px 12px', borderRadius:18, fontSize:14.5, fontWeight:800, color:p, fontFamily:theme.fontFamily, display:'flex', alignItems:'center', gap:5 }}>
+              <button onClick={()=>setMenuOpen(x=>!x)} style={{ background:p+'15', border:`1.5px solid ${p}30`, cursor:'pointer', padding:'6px 12px', borderRadius:18, fontSize:14.5, fontWeight:800, color:p, fontFamily:theme.fontFamily, display:'flex', alignItems:'center', gap:5, whiteSpace:'nowrap' }}>
                 👤 {(user.first_name || user.name || '').split(' ')[0]} ▾
               </button>
               {menuOpen && (

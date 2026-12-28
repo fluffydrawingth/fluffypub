@@ -383,6 +383,7 @@ function ProductsTab() {
   const [price, setPrice] = useState('');
   const [originalPrice, setOriginalPrice] = useState('');
   const [categories_sel, setCategories_sel] = useState<string[]>([]);
+  const [shopSection, setShopSection] = useState<'books'|'others'>('books');
   const [description, setDescription] = useState('');
   const [image, setImage] = useState('🎨');
   const [coverImageUrl, setCoverImageUrl] = useState('');
@@ -469,13 +470,14 @@ function ProductsTab() {
     setPhysicalRoyaltyTHB(''); setDigitalRoyaltyPct('');
     setCommissionEnabled(false); setCommissionPct('5'); setMinThb('99'); setMinUsd('2.99');
     setIsNew(false); setIsHot(false);
+    setShopSection('books');
     setEditingId(null);
   };
 
   const startEdit = (pr:any) => {
     setTitle(pr.title||''); setPrice(String(pr.price||'')); setOriginalPrice(String(pr.original_price||''));
     // Load from categories array if available, else fall back to single category field
-    setCategories_sel(pr.categories && pr.categories.length ? pr.categories : (pr.category ? [pr.category] : [])); setDescription(pr.description||''); setImage(pr.image||'🎨');
+    setCategories_sel((pr.categories && pr.categories.length ? pr.categories : (pr.category ? [pr.category] : [])).filter((c:string) => c !== 'Others')); setShopSection(pr.shop_section === 'others' ? 'others' : 'books'); setDescription(pr.description||''); setImage(pr.image||'🎨');
     setCoverImageUrl(pr.cover_image_url||''); setType(pr.type||'digital'); setPages(String(pr.pages||''));
     setTags((pr.tags||[]).join(', ')); setSearchKeywords(pr.search_keywords||''); setStatus(pr.status||'published');
     setDigitalDownloadUrl(pr.digital_download_url||''); setDownloadInstruction(pr.download_instruction||'');
@@ -503,9 +505,12 @@ function ProductsTab() {
   };
 
   const save = async () => {
-    if (!title||!priceTHB||!categories_sel.length){setMsg('⚠️ กรุณาใส่ชื่อ ราคา และหมวดหมู่ / Title, price and category required.');return;}
+    const others = shopSection === 'others';
+    // Coloring themes only apply to coloring books.
+    const themes = others ? [] : categories_sel;
+    if (!title||!priceTHB||(!others && !themes.length)){setMsg('⚠️ กรุณาใส่ชื่อ ราคา และหมวดหมู่ / Title, price and category required.');return;}
     setSaving(true); setMsg('');
-    const body:any = { title, price:parseFloat(priceTHB)||0, category:categories_sel[0]||'', categories:categories_sel, description,
+    const body:any = { title, price:parseFloat(priceTHB)||0, category:themes[0]||'', categories:themes, shop_section:shopSection, description,
       rich_description:richBlocks.length?richBlocks:null, image,
       cover_image_url:coverImageUrl||null,
       is_digital:isDigital, is_physical:isPhysical,
@@ -649,7 +654,22 @@ function ProductsTab() {
             {inp('ราคาขาย (THB ฿) *', priceTHB, setPriceTHB, '350', 'number')}
             {inp('Price (USD $)', priceUSD, setPriceUSD, '9.99', 'number')}
             {inp('ราคาเปรียบเทียบ (THB ฿)', originalPrice, setOriginalPrice, '490', 'number')}
-            <div>
+            <div style={{gridColumn:'1/-1'}}>
+              <label style={{display:'block',fontSize:12,fontWeight:700,color:'#374151',marginBottom:10}}>หมวดร้านค้า / Shop Section</label>
+              <div style={{display:'flex',gap:12,flexWrap:'wrap' as const}}>
+                {([['books','📚 สมุดระบายสี / Coloring Book'],['others','🎁 สินค้าอื่นๆ / Others']] as const).map(([value,label])=>(
+                  <label key={value} style={{display:'flex',gap:7,alignItems:'center',cursor:'pointer',background:shopSection===value?P+'15':'#f9fafb',border:`2px solid ${shopSection===value?P:'#e5e7eb'}`,borderRadius:12,padding:'10px 18px',fontSize:13,fontWeight:700,color:shopSection===value?P:'#374151'}}>
+                    <input type="radio" name="shop-section" checked={shopSection===value} style={{accentColor:P}}
+                      onChange={()=>{setShopSection(value); if(value==='others'){setIsPhysical(true);setIsDigital(false);}}} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {shopSection==='others'&&<div style={{marginTop:10,padding:'10px 14px',borderRadius:10,background:'#fffbeb',border:'1px solid #fcd34d',fontSize:12,color:'#92400e',lineHeight:1.6}}>
+                Before you sell: these still follow the coloring book rules. Shipping is ฿25 for one item and free for two or more, the artist royalty is ฿100 if left empty, and creators earn ฿20 per order.
+              </div>}
+            </div>
+            {shopSection==='books'&&<div>
               <label style={{display:'block',fontSize:12,fontWeight:700,color:'#374151',marginBottom:5}}>Category *</label>
               <div style={{display:'flex',flexWrap:'wrap' as const,gap:7,padding:'4px 0',marginBottom:6}}>
                   {categories.length === 0
@@ -663,7 +683,7 @@ function ProductsTab() {
                   }
                 </div>
 
-            </div>
+            </div>}
             <div>
               <label style={{display:'block',fontSize:12,fontWeight:700,color:'#374151',marginBottom:5}}>Artist</label>
               <select value={artistId} onChange={e=>setArtistId(e.target.value)} style={{width:'100%',padding:'9px 13px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,outline:'none',fontFamily:'inherit'}}>
@@ -680,7 +700,7 @@ function ProductsTab() {
                 </label>
                 <label style={{display:'flex',gap:7,alignItems:'center',cursor:'pointer',background:isPhysical?'#d1fae5':'#f9fafb',border:`2px solid ${isPhysical?'#10b981':'#e5e7eb'}`,borderRadius:12,padding:'10px 18px',fontSize:13,fontWeight:700,color:isPhysical?'#065f46':'#374151',transition:'all 0.1s'}}>
                   <input type="checkbox" checked={isPhysical} onChange={e=>setIsPhysical(e.target.checked)} style={{width:16,height:16,accentColor:'#10b981'}} />
-                  📦 หนังสือจริง / Physical Book
+                  📦 สินค้าจัดส่ง / Physical Product
                 </label>
               </div>
             </div>
@@ -4728,7 +4748,8 @@ function ThemeTab() {
             <p style={{fontSize:12,color:'#9ca3af',margin:'0 0 14px'}}>Text shown in the top navigation bar. Leave empty to use defaults.</p>
             <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
               {([
-                ['nav_shop','nav_shop_th','Shop','ร้านค้า'],
+                ['nav_books','nav_books_th','Coloring Books','สมุดระบายสี'],
+                ['nav_others','nav_others_th','Others','สินค้าอื่นๆ'],
                 ['nav_artists','nav_artists_th','Artists','ศิลปิน'],
                 ['nav_blog','nav_blog_th','Blog','บทความ'],
               ] as [string,string,string,string][]).map(([key,keyTh,label,phTh])=>(

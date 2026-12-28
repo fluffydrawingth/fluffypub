@@ -2,6 +2,18 @@
 
 28 December 2026. Phase 0 fixes are live (`60c645d2`). The database step (`scripts/migrate_product_categories.sql`) was run on the live database on 2026-12-29.
 
+## What was built (2026-12-29)
+
+A simpler version of this plan, chosen after review. The menu has three shop entries:
+**Coloring Books** (`/products`), **Digital Products** (`/digital-products`) and
+**Others** (`/others`, shown only once a published item exists). In Admin each product
+is either a Coloring Book or Others. "Others" is a `product_categories` row with slug
+`others`, created the first time an item is saved there. The Shop dropdown, homepage
+category cards, per-category attributes and collections below were not built.
+
+Before selling an Others item, decide its shipping price, artist royalty and creator
+commission; it currently follows the coloring book rules.
+
 ## Decisions needed before building
 
 | # | Question | Recommendation |

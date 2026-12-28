@@ -1,9 +1,33 @@
 // /api/products, /api/products?id=xxx
 const { supabase, requireAuth, getUser, json, jsonPublic } = require('./_lib');
 
-const PRODUCT_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at,artist_physical_royalty_thb,digital_platform_fee_thb,digital_platform_fee_usd,digital_artist_royalty_percent,commission_enabled,creator_commission_percent,minimum_price_thb,minimum_price_usd';
+const PRODUCT_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at,product_category_id,artist_physical_royalty_thb,digital_platform_fee_thb,digital_platform_fee_usd,digital_artist_royalty_percent,commission_enabled,creator_commission_percent,minimum_price_thb,minimum_price_usd';
 // What anyone can see. No download links, file keys, royalty or commission settings.
-const PUBLIC_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,physical_stock,variants,title_th,title_en,price_thb,price_usd,file_size,file_type,created_at';
+const PUBLIC_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,physical_stock,variants,title_th,title_en,price_thb,price_usd,file_size,file_type,created_at,product_category_id';
+
+// The shop has two sections for printed goods: coloring books, and everything
+// else ("others"). A product with no shop category yet counts as a coloring book.
+async function withSections(rows) {
+  const { data } = await supabase.from('product_categories').select('id').eq('slug', 'coloring-books').single();
+  const bookId = data?.id;
+  return (rows || []).map(p => ({
+    ...p,
+    shop_section: bookId && p.product_category_id && p.product_category_id !== bookId ? 'others' : 'books',
+  }));
+}
+
+async function categoryIdFor(section) {
+  const slug = section === 'others' ? 'others' : 'coloring-books';
+  if (section === 'others') {
+    // Created the first time it is needed; does nothing afterwards.
+    await supabase.from('product_categories').upsert(
+      { slug: 'others', name_th: 'สินค้าอื่นๆ', name_en: 'Others', sort_order: 5 },
+      { onConflict: 'slug', ignoreDuplicates: true },
+    );
+  }
+  const { data } = await supabase.from('product_categories').select('id').eq('slug', slug).single();
+  return data?.id || null;
+}
 
 module.exports = async function handler(req, res) {
   const id = req.query.id;
@@ -15,7 +39,7 @@ module.exports = async function handler(req, res) {
     const effectiveArtistId = user.artist_id || user.id;
     const { data, error } = await supabase.from('products').select(PRODUCT_SELECT).eq('artist_id', effectiveArtistId).order('created_at', { ascending: false });
     if (error) return json(res, 500, { error: error.message });
-    return json(res, 200, data || []);
+    return json(res, 200, await withSections(data));
   }
 
   // GET all products
@@ -32,8 +56,8 @@ module.exports = async function handler(req, res) {
     if (error) return json(res, 500, { error: error.message });
     // The admin variant is a different URL (?admin=1) — different cache
     // key — so only the plain public listing is safe to edge-cache here.
-    if (isAdmin) return json(res, 200, data);
-    return jsonPublic(res, 200, data, 60);
+    if (isAdmin) return json(res, 200, await withSections(data));
+    return jsonPublic(res, 200, await withSections(data), 60);
   }
 
   // GET single product by id or slug
@@ -45,7 +69,7 @@ module.exports = async function handler(req, res) {
     const { data, error } = await query.single();
     // Hidden and deleted products must not be reachable by direct link either.
     if (error || !data || data.active === false || data.status !== 'published') return json(res, 404, { error: 'Not found' });
-    return json(res, 200, data);
+    return json(res, 200, (await withSections([data]))[0]);
   }
 
   // Creating, changing and deleting products is admin-only: the artist dashboard
@@ -54,13 +78,15 @@ module.exports = async function handler(req, res) {
   if (req.method === 'POST') {
     const user = await requireAuth(req, res, ['admin']);
     if (!user) return;
-    const { title, price, category, categories, description = '', rich_description, image = '🎨', cover_image_url, type, is_physical = false, is_digital = true, pages = 0, tags = [], original_price, status = 'published', digital_download_url, download_instruction, physical_stock = 0, shipping_required = false, shipping_note = '', artist_id, title_th, title_en, price_thb, price_usd, description_th, description_en, r2_key, r2_file_name, file_size, file_type, artist_physical_royalty_thb, digital_artist_royalty_percent, commission_enabled, creator_commission_percent, minimum_price_thb, minimum_price_usd } = req.body || {};
+    const { title, price, category, categories, description = '', rich_description, image = '🎨', cover_image_url, type, is_physical = false, is_digital = true, pages = 0, tags = [], original_price, status = 'published', digital_download_url, download_instruction, physical_stock = 0, shipping_required = false, shipping_note = '', artist_id, title_th, title_en, price_thb, price_usd, description_th, description_en, r2_key, r2_file_name, file_size, file_type, artist_physical_royalty_thb, digital_artist_royalty_percent, commission_enabled, creator_commission_percent, minimum_price_thb, minimum_price_usd, shop_section } = req.body || {};
+    // Items in "others" do not need a coloring theme.
+    const theme = category || (shop_section === 'others' ? 'Others' : '');
     // derive type from checkboxes if not provided
     // DB constraint: type only allows 'digital' or 'physical'
     // Use is_physical/is_digital boolean fields for 'both' products
     const finalType = type && (type === 'digital' || type === 'physical') ? type
       : is_physical ? 'physical' : 'digital';
-    if (!title || !price || !category) return json(res, 400, { error: 'title, price, category required' });
+    if (!title || !price || !theme) return json(res, 400, { error: 'title, price, category required' });
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') + '-' + Date.now().toString(36);
     const finalArtistId = artist_id || user.id;
     // Artists are stored in profiles table (role='artist')
@@ -79,7 +105,8 @@ module.exports = async function handler(req, res) {
       price: parseFloat(price),
       original_price: original_price ? parseFloat(original_price) : null,
       artist_id: finalArtistId, artist_name: artistName, artist_slug: artistSlug,
-      category, categories: categories && categories.length ? categories : (category ? [category] : []),
+      category: theme, categories: categories && categories.length ? categories : [theme],
+      product_category_id: await categoryIdFor(shop_section),
       description, rich_description: rich_description || null,
       image, cover_image_url: cover_image_url || null,
       type: finalType, is_physical: Boolean(is_physical), is_digital: Boolean(is_digital),
@@ -90,7 +117,7 @@ module.exports = async function handler(req, res) {
       download_instruction: download_instruction || null,
       physical_stock: parseInt(physical_stock) || 0,
       shipping_required: Boolean(shipping_required), shipping_note: shipping_note || '',
-      variants: [],
+      variants: Array.isArray(req.body.variants) ? req.body.variants : [],
       title_th: title_th || null, title_en: title_en || null,
       price_thb: price_thb ? parseFloat(price_thb) : null,
       price_usd: price_usd ? parseFloat(price_usd) : null,
@@ -117,6 +144,12 @@ module.exports = async function handler(req, res) {
     const allowed = ['title','price','original_price','category','categories','description','description_th','description_en','rich_description','image','cover_image_url','type','is_physical','is_digital','pages','tags','search_keywords','active','status','physical_stock','shipping_required','shipping_note','variants','title_th','title_en','price_thb','price_usd','featured','bestseller','is_new','is_hot','digital_download_url','download_instruction','artist_id','artist_name','r2_key','r2_file_name','file_size','file_type','artist_physical_royalty_thb','digital_platform_fee_thb','digital_platform_fee_usd','digital_artist_royalty_percent','commission_enabled','creator_commission_percent','minimum_price_thb','minimum_price_usd'];
     const updates = { updated_at: new Date().toISOString() };
     allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
+    if (req.body.shop_section !== undefined) {
+      const categoryId = await categoryIdFor(req.body.shop_section);
+      if (!categoryId) return json(res, 500, { error: 'Shop section not found' });
+      updates.product_category_id = categoryId;
+      if (req.body.shop_section === 'others' && !updates.category) updates.category = 'Others';
+    }
     // Recalculate type string from boolean fields
     if (updates.is_physical !== undefined || updates.is_digital !== undefined) {
       const ip = updates.is_physical !== undefined ? Boolean(updates.is_physical) : false;
