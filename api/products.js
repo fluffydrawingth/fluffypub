@@ -1,7 +1,9 @@
 // /api/products, /api/products?id=xxx
 const { supabase, requireAuth, getUser, json, jsonPublic } = require('./_lib');
 
-const PRODUCT_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at,artist_physical_royalty_thb,digital_platform_fee_thb,digital_platform_fee_usd,digital_artist_royalty_percent';
+const PRODUCT_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at,artist_physical_royalty_thb,digital_platform_fee_thb,digital_platform_fee_usd,digital_artist_royalty_percent,commission_enabled,creator_commission_percent,minimum_price_thb,minimum_price_usd';
+// What anyone can see. No download links, file keys, royalty or commission settings.
+const PUBLIC_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,physical_stock,variants,title_th,title_en,price_thb,price_usd,file_size,file_type,created_at';
 
 module.exports = async function handler(req, res) {
   const id = req.query.id;
@@ -21,7 +23,7 @@ module.exports = async function handler(req, res) {
     const isAdmin = req.query.admin === '1';
     // This variant includes hidden products, so it is for signed-in admins only.
     if (isAdmin && !(await requireAuth(req, res, ['admin']))) return;
-    const selectCols = isAdmin ? PRODUCT_SELECT : 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at';
+    const selectCols = isAdmin ? PRODUCT_SELECT : PUBLIC_SELECT;
     // Admin sees all active products regardless of status (draft, pending, published).
     // Public sees only active+published.
     let q = supabase.from('products').select(selectCols).eq('active', true).order('created_at', { ascending: false });
@@ -38,17 +40,19 @@ module.exports = async function handler(req, res) {
   if (req.method === 'GET' && id) {
     const isUuid = /^[0-9a-f-]{36}$/.test(id);
     const query = isUuid
-      ? supabase.from('products').select('id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at').eq('id', id)
-      : supabase.from('products').select('id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at').eq('slug', id);
+      ? supabase.from('products').select(PUBLIC_SELECT).eq('id', id)
+      : supabase.from('products').select(PUBLIC_SELECT).eq('slug', id);
     const { data, error } = await query.single();
     // Hidden and deleted products must not be reachable by direct link either.
     if (error || !data || data.active === false || data.status !== 'published') return json(res, 404, { error: 'Not found' });
     return json(res, 200, data);
   }
 
+  // Creating, changing and deleting products is admin-only: the artist dashboard
+  // is read-only.
   // POST create
   if (req.method === 'POST') {
-    const user = await requireAuth(req, res, ['artist', 'admin']);
+    const user = await requireAuth(req, res, ['admin']);
     if (!user) return;
     const { title, price, category, categories, description = '', rich_description, image = '🎨', cover_image_url, type, is_physical = false, is_digital = true, pages = 0, tags = [], original_price, status = 'published', digital_download_url, download_instruction, physical_stock = 0, shipping_required = false, shipping_note = '', artist_id, title_th, title_en, price_thb, price_usd, description_th, description_en, r2_key, r2_file_name, file_size, file_type, artist_physical_royalty_thb, digital_artist_royalty_percent, commission_enabled, creator_commission_percent, minimum_price_thb, minimum_price_usd } = req.body || {};
     // derive type from checkboxes if not provided
@@ -58,7 +62,7 @@ module.exports = async function handler(req, res) {
       : is_physical ? 'physical' : 'digital';
     if (!title || !price || !category) return json(res, 400, { error: 'title, price, category required' });
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') + '-' + Date.now().toString(36);
-    const finalArtistId = user.role === 'admin' && artist_id ? artist_id : user.id;
+    const finalArtistId = artist_id || user.id;
     // Artists are stored in profiles table (role='artist')
     // Use artist_slug as display name if set, otherwise use name
     const { data: artistProfile } = await supabase
@@ -106,13 +110,11 @@ module.exports = async function handler(req, res) {
 
   // PUT update
   if (req.method === 'PUT' && id) {
-    const user = await requireAuth(req, res, ['artist', 'admin']);
+    const user = await requireAuth(req, res, ['admin']);
     if (!user) return;
     const { data: product } = await supabase.from('products').select('artist_id').eq('id', id).single();
     if (!product) return json(res, 404, { error: 'Not found' });
-    if (user.role === 'artist' && product.artist_id !== user.id) return json(res, 403, { error: 'Forbidden' });
-    const allowed = ['title','price','original_price','category','categories','description','description_th','description_en','rich_description','image','cover_image_url','type','is_physical','is_digital','pages','tags','search_keywords','active','status','physical_stock','shipping_required','shipping_note','variants','title_th','title_en','price_thb','price_usd'];
-    if (user.role === 'admin') allowed.push('featured','bestseller','is_new','is_hot','digital_download_url','download_instruction','artist_id','artist_name','r2_key','r2_file_name','file_size','file_type','artist_physical_royalty_thb','digital_platform_fee_thb','digital_platform_fee_usd','digital_artist_royalty_percent','commission_enabled','creator_commission_percent','minimum_price_thb','minimum_price_usd');
+    const allowed = ['title','price','original_price','category','categories','description','description_th','description_en','rich_description','image','cover_image_url','type','is_physical','is_digital','pages','tags','search_keywords','active','status','physical_stock','shipping_required','shipping_note','variants','title_th','title_en','price_thb','price_usd','featured','bestseller','is_new','is_hot','digital_download_url','download_instruction','artist_id','artist_name','r2_key','r2_file_name','file_size','file_type','artist_physical_royalty_thb','digital_platform_fee_thb','digital_platform_fee_usd','digital_artist_royalty_percent','commission_enabled','creator_commission_percent','minimum_price_thb','minimum_price_usd'];
     const updates = { updated_at: new Date().toISOString() };
     allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
     // Recalculate type string from boolean fields
@@ -129,11 +131,10 @@ module.exports = async function handler(req, res) {
 
   // DELETE
   if (req.method === 'DELETE' && id) {
-    const user = await requireAuth(req, res, ['artist', 'admin']);
+    const user = await requireAuth(req, res, ['admin']);
     if (!user) return;
     const { data: product } = await supabase.from('products').select('artist_id').eq('id', id).single();
     if (!product) return json(res, 404, { error: 'Not found' });
-    if (user.role === 'artist' && product.artist_id !== user.id) return json(res, 403, { error: 'Forbidden' });
     await supabase.from('products').update({ active: false }).eq('id', id);
     return json(res, 200, { success: true });
   }

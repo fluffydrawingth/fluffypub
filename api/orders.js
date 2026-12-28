@@ -1,5 +1,6 @@
 // /api/orders
 const { supabase, requireAuth, getUser, json, getThemeBranding } = require('./_lib');
+const { priceOrder } = require('./_pricing');
 const crypto = require('crypto');
 
 const SITE = process.env.SITE_URL || 'https://fluffypub.com';
@@ -528,51 +529,38 @@ module.exports = async function handler(req, res) {
 
   // POST create order
   if (req.method === 'POST' && !action) {
-    const { items, customerName, customerEmail, customerPhone, shippingAddress, promoCode, affiliateCode, refCreatorId, total_thb, total_usd, shipping_thb: shippingFromCart, subtotal_thb, subtotal_usd, payment_method, currency: reqCurrency } = req.body || {};
-    if (!items?.length || !customerName || !customerEmail) return json(res, 400, { error: 'items, name, email required' });
+    const { items, customerName, customerEmail, customerPhone, shippingAddress, promoCode, affiliateCode, refCreatorId, payment_method, currency: reqCurrency } = req.body || {};
+    if (!Array.isArray(items) || !items.length || !customerName || !customerEmail) return json(res, 400, { error: 'items, name, email required' });
 
-    // Validate products exist and get image/artist data only (do NOT override prices or types)
-    const ids = [...new Set(items.map(i => i.productId))];
-    const { data: products } = await supabase
+    // Prices, shipping and totals are worked out here from the database. The
+    // browser's numbers are only compared, to catch a price that changed.
+    const ids = [...new Set(items.map(i => i?.productId))];
+    const { data: products, error: productsError } = await supabase
       .from('products')
-      .select('id,title,image,artist_id,artist_name,digital_download_url,download_instruction,status,active')
+      .select('id,title,image,artist_id,artist_name,status,active,type,is_digital,variants,price_thb,price_usd')
       .in('id', ids);
-    // A product hidden after it went into someone's cart can't be bought.
-    const unavailable = (products || []).filter(p => p.active === false || p.status !== 'published');
-    if (unavailable.length) return json(res, 400, { error: `No longer available, please remove from your cart: ${unavailable.map(p => p.title).join(', ')}` });
-    const productMap = Object.fromEntries((products || []).map(p => [p.id, p]));
+    if (productsError) return json(res, 500, { error: productsError.message });
+    const currency = reqCurrency === 'USD' ? 'USD' : 'THB';
+    const priced = priceOrder(items, products, currency);
+    if (priced.error) return json(res, 400, { error: priced.error });
 
-    // Build order items from CART SNAPSHOT — preserve exact optionType, optionName, price, qty
-    const orderItems = items.map(cartItem => {
-      const prod = productMap[cartItem.productId] || {};
-      const qty = cartItem.qty || 1;
-      const unitPriceTHB = cartItem.unitPriceTHB || 0;
-      return {
-        productId: cartItem.productId,
-        title: prod.title || cartItem.title || '',
-        image: prod.image || '📚',
-        artistId: prod.artist_id || null,
-        artistName: prod.artist_name || '',
-        // SNAPSHOT — these come from cart, never recalculated
-        optionId: cartItem.optionId || '',
-        optionName: cartItem.optionName || '',
-        optionType: cartItem.optionType || 'digital',  // NEVER default - must come from cart
-        unitPriceTHB,
-        unitPriceUSD: cartItem.unitPriceUSD ?? null,
-        qty,
-        lineTotalTHB: unitPriceTHB * qty,
-        // Digital download links (unlocked after payment)
-        digital_download_url: null,
-        download_instruction: null,
-      };
-    });
+    const orderItems = priced.lines.map(({ product, ...line }) => ({
+      productId: product.id,
+      title: product.title || '',
+      image: product.image || '📚',
+      artistId: product.artist_id || null,
+      artistName: product.artist_name || '',
+      ...line,
+      lineTotalTHB: line.unitPriceTHB * line.qty,
+      // Digital download links (unlocked after payment)
+      digital_download_url: null,
+      download_instruction: null,
+    }));
 
-    // Use totals from cart (already calculated correctly on frontend)
-    const shipping_thb = shippingFromCart || 0;
-    const grand_total_thb = total_thb || (subtotal_thb + shipping_thb);
+    const { subtotal_thb, shipping_thb, total_usd } = priced;
+    const subtotal_usd = total_usd;
+    const grand_total_thb = priced.total_thb;
     const hasPhysical = orderItems.some(i => i.optionType === 'physical');
-    // Shipping based on physical qty from cart (already calculated correctly)
-    const physicalQtyFromCart = orderItems.filter(i => i.optionType === 'physical').reduce((s, i) => s + i.qty, 0);
 
     const authUser = await getUser(req);
 
@@ -624,17 +612,17 @@ module.exports = async function handler(req, res) {
       shipping_address: shippingAddress || null,
       items: orderItems,
       // Required NOT NULL columns (original schema)
-      subtotal: subtotal_thb || grand_total_thb,
+      subtotal: subtotal_thb,
       total: final_total_thb,
       discount: affiliateDiscount,
       // THB columns (added via migration)
-      subtotal_thb: subtotal_thb || 0,
+      subtotal_thb,
       shipping_thb: shipping_thb,
       total_thb: final_total_thb,
       total_amount: final_total_thb,
-      total_usd: total_usd || null,
-      subtotal_usd: subtotal_usd || null,
-      currency: reqCurrency === 'USD' ? 'USD' : 'THB',
+      total_usd,
+      subtotal_usd,
+      currency,
       promo_code: promoCode || null,
       // Affiliate attribution + commission snapshot (commission counts only at delivery)
       affiliate_code: affiliate ? affiliate.code : null,
