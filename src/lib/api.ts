@@ -1,4 +1,5 @@
 import { getGuestId } from './ref';
+import { shrinkImage } from './shrinkImage';
 
 const getToken = () => localStorage.getItem('fluffy_token') || '';
 const h = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` });
@@ -238,9 +239,10 @@ export const api = {
   getUploadUrl: (fileName: string, fileType: string, folder = 'uploads') =>
     fetch('/api/upload', { method: 'POST', headers: h(), body: JSON.stringify({ fileName, fileType, folder }) }).then(r => r.json()),
 
-  uploadFile: async (file: File, folder = 'uploads') => {
+  uploadFile: async (original: File, folder = 'uploads') => {
     const token = localStorage.getItem('fluffy_token') || '';
     try {
+      const file = await shrinkImage(original, folder);
       const metaRes = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

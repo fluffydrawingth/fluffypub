@@ -1,6 +1,7 @@
 {
   "buildCommand": "vite build --emptyOutDir",
   "outputDirectory": "dist",
+  "regions": ["syd1"],
   "rewrites": [
     { "source": "/robots.txt", "destination": "/api/pages?type=robots" },
     { "source": "/sitemap.xml", "destination": "/api/pages?type=sitemap" },
