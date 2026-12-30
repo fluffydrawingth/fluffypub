@@ -58,7 +58,8 @@ async function handleR2Upload(req, res) {
 // ── Supabase Storage presigned PUT URL ───────────────────────────────────────
 
 async function handleSupabaseUpload(req, res) {
-  const { fileName, fileType, bucket = 'fluffy-pub', folder = 'uploads' } = req.body || {};
+  const { fileName, fileType, folder = 'uploads' } = req.body || {};
+  const bucket = 'fluffy-pub'; // never chosen by the browser
   if (!fileName || !fileType) return json(res, 400, { error: 'fileName and fileType required' });
 
   const user = await getUser(req);
@@ -70,12 +71,15 @@ async function handleSupabaseUpload(req, res) {
     // Community artwork & profile/avatar pictures — any logged-in user, images only.
     if (!user) return json(res, 401, { error: 'Please log in to upload.' });
     if (!String(fileType).startsWith('image/')) return json(res, 400, { error: 'Uploads must be images.' });
-  } else if (folder !== 'slips') {
+  } else if (folder === 'slips') {
+    if (!String(fileType).startsWith('image/')) return json(res, 400, { error: 'Please upload an image of the slip.' });
+  } else {
     if (!user) return json(res, 401, { error: 'Not authenticated' });
     if (!['admin', 'artist'].includes(user?.role)) return json(res, 403, { error: 'Forbidden' });
   }
 
-  const ext = (fileName.split('.').pop() || 'jpg').toLowerCase();
+  let ext = (fileName.split('.').pop() || 'jpg').toLowerCase();
+  if (folder === 'slips' && !['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'gif', 'bmp', 'avif'].includes(ext)) ext = 'jpg';
   const safeName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
   const path = `${folder}/${safeName}`;
 

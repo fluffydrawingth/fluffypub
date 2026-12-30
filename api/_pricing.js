@@ -19,7 +19,9 @@ function findOption(product, item) {
   if (item.optionType !== 'physical') return null;
   const variant = (product.variants || []).find(v => v.enabled !== false && (v.id || '') === (item.optionId || ''));
   if (!variant) return null;
-  return { name: variant.name || item.optionName || '', thb: firstPositive(variant.price_thb, product.price_thb), usd: firstPositive(variant.price_usd, product.price_usd) };
+  const raw = variant.stock_quantity ?? variant.stock;
+  const stock = raw === undefined || raw === null || raw === '' ? null : Number(raw); // null = no limit
+  return { stock, name: variant.name || item.optionName || '', thb: firstPositive(variant.price_thb, product.price_thb), usd: firstPositive(variant.price_usd, product.price_usd) };
 }
 
 // Same rule as src/lib/shop.ts: change them together.
@@ -54,6 +56,9 @@ function priceOrder(items, products, currency) {
     const option = findOption(product, item);
     if (!option || !option.thb || (isUSD && (item.optionType === 'physical' || !option.usd))) {
       return { error: `${NOT_AVAILABLE}: ${product.title}` };
+    }
+    if (option.stock !== null && option.stock !== undefined && qty > option.stock) {
+      return { error: `${option.stock > 0 ? `เหลือ ${option.stock} ชิ้น / Only ${option.stock} left` : 'สินค้าหมด / Sold out'}: ${product.title} (${option.name})` };
     }
     const seen = isUSD ? item.unitPriceUSD : item.unitPriceTHB;
     if (money(seen) !== money(isUSD ? option.usd : option.thb)) return { error: `${PRICE_CHANGED}: ${product.title}` };

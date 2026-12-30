@@ -9,7 +9,7 @@ import { useLang } from '../lib/lang';
 import { useFavorites } from '../lib/favorites';
 import { useAuth } from '../lib/auth';
 import { absoluteUrl, breadcrumbSchema, cleanText, useSEO } from '../lib/seo';
-import { isOthers, isPhysicalProduct, SHIPPING_OTHERS_THB } from '../lib/shop';
+import { isOthers, isPhysicalProduct, SHIPPING_OTHERS_THB, variantStock } from '../lib/shop';
 
 export default function ProductDetailPage({ slug }: { slug: string }) {
   const { theme } = useTheme();
@@ -131,7 +131,7 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
   physicalVariants.forEach((v: any) => {
     const vTHB = Number(v.price_thb) > 0 ? Number(v.price_thb) : priceTHB;
     const vUSD = Number(v.price_usd) > 0 ? Number(v.price_usd) : priceUSD;
-    const stock = v.stock_quantity !== undefined ? Number(v.stock_quantity) : (v.stock !== undefined ? Number(v.stock) : null);
+    const stock = variantStock(v);
     const inStock = stock === null || stock > 0;
     options.push({ id: v.id, name: v.name, type: 'physical', priceTHB: vTHB, priceUSD: vUSD, stock, inStock });
   });

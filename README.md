@@ -29,10 +29,3 @@ cp .env.example .env   # fill in Supabase credentials
 npm run dev            # http://localhost:3000
 ```
 
-## Demo Accounts
-
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@fluffypub.com | fluffyadmin2026 |
-| Artist | artist@mochi.art | mochiartist |
-| Customer | customer@test.com | customer123 |

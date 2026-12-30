@@ -19,3 +19,10 @@ export function shippingFee(items: { optionType: string; shopSection?: string; q
   if (qty(true) > 0) return SHIPPING_OTHERS_THB;
   return books === 1 ? SHIPPING_BOOK_THB : 0;
 }
+
+// Stock of a variant. null means no limit (the field was left empty).
+export const variantStock = (v: any): number | null => {
+  const raw = v?.stock_quantity ?? v?.stock;
+  return raw === undefined || raw === null || raw === '' ? null : Number(raw);
+};
+

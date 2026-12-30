@@ -119,7 +119,7 @@ function digitalRoyaltyPercent(product: any) {
 function calcEarningsForOrders(orders: any[], productMap: Map<string, any>) {
   let earningTHB = 0, earningUSD = 0;
   for (const o of orders) {
-    if (!PAID_STATUSES.has(o.payment_status || o.paymentStatus)) continue;
+    if (!PAID_STATUSES.has(o.payment_status || o.paymentStatus) || o.status === 'cancelled') continue;
     const isUSD = o.currency === 'USD';
     for (const i of (o.items || [])) {
       const product = productMap.get(i.productId || i.product_id || '');
@@ -160,7 +160,7 @@ function useArtistData() {
   }, []);
 
   const productMap = new Map((products as any[]).map(pr => [pr.id, pr]));
-  const paidOrders = orders.filter(o => PAID_STATUSES.has(o.payment_status || o.paymentStatus));
+  const paidOrders = orders.filter(o => PAID_STATUSES.has(o.payment_status || o.paymentStatus) && o.status !== 'cancelled');
 
   // Gross sales (all items in paid orders)
   let grossTHB = 0, grossUSD = 0, physicalSold = 0, digitalSold = 0;
@@ -274,7 +274,7 @@ function ArtistSales({ p }: any) {
     return true;
   });
 
-  const paidFiltered = filteredOrders.filter(o => PAID_STATUSES.has(o.payment_status || o.paymentStatus));
+  const paidFiltered = filteredOrders.filter(o => PAID_STATUSES.has(o.payment_status || o.paymentStatus) && o.status !== 'cancelled');
 
   const summaryCards = [
     { label:'Physical Sold', value: physicalSold, icon:'🎁', color:'#10b981' },
@@ -322,7 +322,7 @@ function ArtistSales({ p }: any) {
           </tr></thead>
           <tbody>{filteredOrders.map(o=>{
             const isUSD = o.currency === 'USD';
-            const paid = PAID_STATUSES.has(o.payment_status||o.paymentStatus);
+            const paid = PAID_STATUSES.has(o.payment_status||o.paymentStatus) && o.status !== 'cancelled';
             const items = o.items || [];
             return items.map((item:any, idx:number) => {
               const qty = item.qty || 1;

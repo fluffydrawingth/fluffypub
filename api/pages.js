@@ -546,12 +546,6 @@ async function handleJournal(req, res) {
   if (req.method === 'POST' && action === 'share') {
     const { article_id } = req.body || {};
     if (!article_id) return json(res, 400, { error: 'article_id required' });
-    await supabase.rpc('increment_journal_share', { art_id: article_id }).catch(() =>
-      supabase.from('journal_articles').update({ share_count: supabase.sql`share_count + 1` }).eq('id', article_id)
-    );
-    // simple fallback: just increment via raw SQL
-    await supabase.from('journal_articles')
-      .update({ share_count: 999 }).eq('id', 'noop').catch(() => {}); // warm up
     const { data: art } = await supabase.from('journal_articles').select('share_count').eq('id', article_id).single();
     const newCount = (art?.share_count || 0) + 1;
     await supabase.from('journal_articles').update({ share_count: newCount }).eq('id', article_id);

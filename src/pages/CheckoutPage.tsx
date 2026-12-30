@@ -139,6 +139,7 @@ export default function CheckoutPage() {
     }
     if (!firstName.trim()) { setError(tRaw('กรุณากรอกชื่อ', 'Please enter your first name.')); return; }
     if (!email.trim()) { setError(tRaw('กรุณากรอกอีเมล', 'Please enter your email.')); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError(tRaw('กรุณาตรวจสอบอีเมล', 'Please check your email address.')); return; }
     if (hasPhysical && (!phone.trim() || !address.trim() || !province.trim())) {
       setError(tRaw('กรุณากรอกข้อมูลจัดส่งให้ครบ', 'Please fill in all shipping details.')); return;
     }

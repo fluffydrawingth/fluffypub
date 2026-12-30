@@ -1077,6 +1077,7 @@ function OrdersTab() {
   const save = async () => {
     if (!selected) return; setSaving(true);
     const updated = await api.updateOrder(selected.id, { status, tracking_number:tracking, shipping_provider:provider });
+    if (updated?.error) { setSaving(false); setStatus(selected.status); setMsg('⚠️ ' + updated.error); setTimeout(()=>setMsg(''),5000); return; }
     setOrders(prev=>prev.map(o=>o.id===selected.id?{...o,...updated}:o));
     setSelected((prev:any)=>({...prev,...updated})); setSaving(false); setMsg('✓ Updated!');
     await loadEmailLogs(selected.id);
@@ -6022,7 +6023,7 @@ function calcPayoutBreakdown(orders: any[], productMap: Map<string,any>, month: 
   let digitalQtyUSD = 0, digitalGrossUSD = 0, digitalEarningUSD = 0;
 
   for (const o of orders) {
-    if (!PAID_STATUSES_PAYOUT.has(o.payment_status || o.paymentStatus)) continue;
+    if (!PAID_STATUSES_PAYOUT.has(o.payment_status || o.paymentStatus) || o.status === 'cancelled') continue;
     const d = new Date(o.created_at || o.createdAt || 0);
     if (d.getMonth() + 1 !== month || d.getFullYear() !== year) continue;
     const isUSD = o.currency === 'USD';

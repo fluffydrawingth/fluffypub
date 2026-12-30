@@ -173,8 +173,8 @@ async function tplAdminNewOrder(order) {
     <h2 style="margin:0 0 6px;color:#111827;font-size:18px">🛍️ New Order Received</h2>
     <div style="background:#f0fdf4;border-radius:10px;padding:12px 14px;margin:14px 0;border:1px solid #86efac">
       <div style="font-weight:700;color:#065f46;font-size:14px">#${ref} · ${totalDisplay}</div>
-      <div style="font-size:12px;color:#374151;margin-top:4px">👤 ${order.customer_name} · ${order.customer_email}</div>
-      ${order.customer_phone ? `<div style="font-size:12px;color:#374151">📞 ${order.customer_phone}</div>` : ''}
+      <div style="font-size:12px;color:#374151;margin-top:4px">👤 ${esc(order.customer_name)} · ${esc(order.customer_email)}</div>
+      ${order.customer_phone ? `<div style="font-size:12px;color:#374151">📞 ${esc(order.customer_phone)}</div>` : ''}
     </div>
     ${orderSummaryHtml(order)}
     <a href="${SITE}/admin" style="display:inline-block;margin-top:16px;background:#f472b6;color:white;text-decoration:none;padding:10px 20px;border-radius:20px;font-weight:700;font-size:13px">⚙️ View in Admin →</a>
@@ -253,7 +253,7 @@ async function tplAdminPaymentConfirmed(order) {
     <h2 style="margin:0 0 6px;color:#111827;font-size:18px">💰 Payment Received</h2>
     <div style="background:#f0fdf4;border-radius:10px;padding:12px 14px;margin:14px 0;border:1px solid #86efac">
       <div style="font-weight:700;color:#065f46;font-size:14px">#${ref} · ${totalDisplay}</div>
-      <div style="font-size:12px;color:#374151;margin-top:4px">👤 ${order.customer_name} · ${order.customer_email}</div>
+      <div style="font-size:12px;color:#374151;margin-top:4px">👤 ${esc(order.customer_name)} · ${esc(order.customer_email)}</div>
     </div>
     <p style="font-size:13px;color:#374151">Payment confirmed. Order is ready for fulfillment.</p>
     <a href="${SITE}/admin" style="display:inline-block;background:#f472b6;color:white;text-decoration:none;padding:10px 20px;border-radius:20px;font-weight:700;font-size:13px">⚙️ Fulfill Order →</a>
@@ -292,13 +292,24 @@ async function tplSlipRejected(order, reason, note) {
     </div>
     <div style="background:#fee2e2;border-radius:12px;padding:14px 16px;margin-bottom:16px;border:1.5px solid #fca5a5">
       <div style="font-size:12px;color:#7f1d1d;font-weight:700;margin-bottom:6px">❌ Reason / เหตุผล</div>
-      <div style="font-size:14px;font-weight:700;color:#dc2626">${reason}</div>
-      ${note ? `<div style="font-size:13px;color:#374151;margin-top:6px">${note}</div>` : ''}
+      <div style="font-size:14px;font-weight:700;color:#dc2626">${esc(reason)}</div>
+      ${note ? `<div style="font-size:13px;color:#374151;margin-top:6px">${esc(note)}</div>` : ''}
     </div>
     <p style="font-size:13px;color:#374151;margin:0 0 16px">กรุณาอัปโหลดสลิปการโอนเงินใหม่อีกครั้ง / Please upload a new payment slip.</p>
     <a href="${link}" style="display:inline-block;background:#f472b6;color:white;text-decoration:none;padding:12px 24px;border-radius:20px;font-weight:700;font-size:14px">💳 Upload New Slip →</a>
     <p style="margin:16px 0 0;font-size:11px;color:#9ca3af">หากมีคำถาม กรุณาติดต่อเรา / If you have questions, please contact us. 🌸</p>
   `);
+}
+
+// Text typed by customers or admins goes into emails as plain text, never as HTML.
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const PAID_STAGES = ['paid', 'packing', 'shipped', 'delivered'];
+// A slip must be a file uploaded to this shop's own storage.
+function isOwnUpload(url) {
+  try {
+    const u = new URL(url);
+    return u.pathname.includes('/storage/v1/object/public/') && (!process.env.SUPABASE_URL || u.host === new URL(process.env.SUPABASE_URL).host);
+  } catch { return false; }
 }
 
 // Core send + log ─────────────────────────────────────────────────────────────
@@ -379,7 +390,8 @@ async function adjustStock(items, delta) {
     if (!prod?.variants) continue;
     const variants = prod.variants.map(v => {
       if (v.id !== item.optionId) return v;
-      const currentStock = v.stock_quantity !== undefined ? Number(v.stock_quantity) : (v.stock !== undefined ? Number(v.stock) : null);
+      const rawStock = v.stock_quantity ?? v.stock;
+      const currentStock = rawStock === undefined || rawStock === null || rawStock === '' ? null : Number(rawStock);
       if (currentStock === null) return v; // unlimited
       const newStock = Math.max(0, currentStock + (delta * (item.qty || 1)));
       return { ...v, stock_quantity: newStock, stock: newStock };
@@ -409,25 +421,6 @@ module.exports = async function handler(req, res) {
       };
     });
     return json(res, 200, safe);
-  }
-
-  // GET single order by ref
-  if (req.method === 'GET' && action === 'ref' && id) {
-    const { data, error } = await supabase.from('orders').select('*').eq('id', id).single();
-    if (error || !data) return json(res, 404, { error: 'Order not found' });
-    // Shipping: 25 THB for 1 physical book, free for 2+
-    const physicalCount = orderItems.filter(i => i.type === 'physical' || i.type === 'both').length;
-    const shipping_thb = physicalCount === 1 ? 25 : 0;
-    const grand_total_thb = final_thb + shipping_thb;
-    const authUser = await getUser(req);
-    // Allow if owner or admin
-    if (data.user_id && authUser?.id !== data.user_id && authUser?.role !== 'admin') {
-      // Allow by guest email match
-      if (authUser?.email !== data.customer_email && data.guest_email !== authUser?.email) {
-        return json(res, 403, { error: 'Forbidden' });
-      }
-    }
-    return json(res, 200, data);
   }
 
   // GET artist orders
@@ -501,7 +494,8 @@ module.exports = async function handler(req, res) {
     const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
     if (error) return json(res, 500, { error: error.message });
     const filtered = (data || []).filter(o => (o.items||[]).some(i => i.artistId === effectiveArtistId))
-      .map(o => ({ ...o, items: (o.items||[]).filter(i => i.artistId === effectiveArtistId) }));
+      .map(({ id, created_at, status, payment_status, currency, items }) =>
+        ({ id, created_at, status, payment_status, currency, items: items.filter(i => i.artistId === effectiveArtistId) }));
     return json(res, 200, filtered);
   }
 
@@ -557,6 +551,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'POST' && !action) {
     const { items, customerName, customerEmail, customerPhone, shippingAddress, promoCode, affiliateCode, refCreatorId, payment_method, currency: reqCurrency } = req.body || {};
     if (!Array.isArray(items) || !items.length || !customerName || !customerEmail) return json(res, 400, { error: 'items, name, email required' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customerEmail).trim())) return json(res, 400, { error: 'กรุณาตรวจสอบอีเมล / Please check your email address.' });
 
     // Prices, shipping and totals are worked out here from the database. The
     // browser's numbers are only compared, to catch a price that changed.
@@ -730,6 +725,8 @@ module.exports = async function handler(req, res) {
       (slipUser && (slipUser.id === order.user_id || slipUser.role === 'admin')) ||
       (!!access_token && access_token === order.access_token);
     if (!ownsOrder) return json(res, 403, { error: 'Forbidden' });
+    if (order.payment_status === 'paid' || order.status === 'cancelled') return json(res, 400, { error: 'This order is already paid or cancelled.' });
+    if (!isOwnUpload(slip_url)) return json(res, 400, { error: 'Please upload the slip image again.' });
     const { data, error } = await supabase.from('orders').update({
       slip_url,
       slip_uploaded_at: new Date().toISOString(),
@@ -750,11 +747,11 @@ module.exports = async function handler(req, res) {
     // No eventType → bypasses dedup so every re-upload notifies admin
     await sendEmail(ADMIN_EMAIL, `💳 Payment Slip Uploaded — Order #${ref}`,
       await emailWrapper(`<h2 style="margin:0 0 10px;color:#111827;font-size:18px">💳 Payment Slip Uploaded</h2>
-        <p style="color:#374151;font-size:13px"><strong>${order.customer_name}</strong> uploaded a payment slip for Order <strong>#${ref}</strong> · ${_totalDisplay}</p>
-        <img src="${slip_url}" alt="slip" style="width:100%;max-width:320px;border-radius:8px;border:1px solid #e5e7eb;margin:8px 0">
+        <p style="color:#374151;font-size:13px"><strong>${esc(order.customer_name)}</strong> uploaded a payment slip for Order <strong>#${ref}</strong> · ${_totalDisplay}</p>
+        <img src="${esc(slip_url)}" alt="slip" style="width:100%;max-width:320px;border-radius:8px;border:1px solid #e5e7eb;margin:8px 0">
         <a href="${SITE}/admin" style="display:inline-block;margin-top:8px;background:#f472b6;color:white;text-decoration:none;padding:10px 20px;border-radius:20px;font-weight:700;font-size:13px">⚙️ Review in Admin →</a>`)
     );
-    await supabase.from('order_email_logs').insert({ order_id: order.id, event_type: 'slip_uploaded', recipient_email: ADMIN_EMAIL, subject: `Payment Slip Uploaded — Order #${ref}`, status: 'sent' }).catch(() => {});
+    await supabase.from('order_email_logs').insert({ order_id: order.id, event_type: 'slip_uploaded', recipient_email: ADMIN_EMAIL, subject: `Payment Slip Uploaded — Order #${ref}`, status: 'sent' });
     return json(res, 200, data);
   }
 
@@ -782,7 +779,7 @@ module.exports = async function handler(req, res) {
     // No eventType → bypasses dedup so every rejection sends a fresh email
     const rejSubject = `⚠️ Payment Proof Requires Attention — Order #${ref}`;
     await sendEmail(order.customer_email, rejSubject, await tplSlipRejected(order, reason, note));
-    await supabase.from('order_email_logs').insert({ order_id: order.id, event_type: 'slip_rejected', recipient_email: order.customer_email, subject: rejSubject, status: 'sent', sent_by: user.email }).catch(() => {});
+    await supabase.from('order_email_logs').insert({ order_id: order.id, event_type: 'slip_rejected', recipient_email: order.customer_email, subject: rejSubject, status: 'sent', sent_by: user.email });
     return json(res, 200, data);
   }
 
@@ -792,6 +789,9 @@ module.exports = async function handler(req, res) {
     if (!user) return;
     const { data: order } = await supabase.from('orders').select('*').eq('id', id).single();
     if (!order) return json(res, 404, { error: 'Order not found' });
+    // Marking twice would take the stock off twice and reset download counts.
+    if (order.payment_status === 'paid') return json(res, 400, { error: 'This order is already marked as paid.' });
+    if (order.status === 'cancelled') return json(res, 400, { error: 'This order is cancelled.' });
     let enrichedItems = order.items || [];
     const hasAnyDigital = enrichedItems.some(i => (i.optionType || i.type) === 'digital');
     if (hasAnyDigital) {
@@ -848,6 +848,12 @@ module.exports = async function handler(req, res) {
     // Fetch current order to detect tracking change
     const { data: before } = await supabase.from('orders').select('*').eq('id', id).single();
 
+    // Only "Mark as Paid" records a payment (stock, download links, email), so an
+    // unpaid order cannot jump straight to a later stage.
+    if (PAID_STAGES.includes(status) && before && before.payment_status !== 'paid' && !PAID_STAGES.includes(before.status)) {
+      return json(res, 400, { error: 'Press "Mark as Paid" first, then change the status.' });
+    }
+
     const updates = { updated_at: new Date().toISOString() };
     if (status) updates.status = status;
     if (tracking_number !== undefined) updates.tracking_number = tracking_number;
@@ -860,6 +866,11 @@ module.exports = async function handler(req, res) {
 
     const { data, error } = await supabase.from('orders').update(updates).eq('id', id).select().single();
     if (error) return json(res, 404, { error: 'Order not found' });
+
+    // A cancelled paid order gives its stock back (and takes it again if restored).
+    if (before?.payment_status === 'paid' && status && (status === 'cancelled') !== (before.status === 'cancelled')) {
+      await adjustStock(before.items, status === 'cancelled' ? 1 : -1);
+    }
 
     // Digital commission: confirm on delivery, cancel on cancellation (matches physical rule)
     try {
@@ -966,7 +977,7 @@ module.exports = async function handler(req, res) {
       <div style="background:#fdf2f8;border-radius:10px;padding:10px 14px;margin-bottom:18px;border:1px solid #f9a8d4">
         <div style="font-size:11px;color:#9ca3af;font-weight:700;letter-spacing:0.5px">ORDER</div>
         <div style="font-size:16px;font-weight:900;color:#f472b6">#${ref}</div>
-        <div style="font-size:12px;color:#374151;margin-top:2px">👤 ${order.customer_name}</div>
+        <div style="font-size:12px;color:#374151;margin-top:2px">👤 ${esc(order.customer_name)}</div>
       </div>
       <div style="font-size:14px;color:#111827;line-height:1.8;white-space:pre-wrap">${message.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
       <div style="margin-top:20px;text-align:center">
@@ -975,7 +986,7 @@ module.exports = async function handler(req, res) {
     `);
     // Custom messages always send (no dedup) — call sendEmail without eventType to skip dedup check, then log manually
     await sendEmail(order.customer_email, subject.trim(), html, {});
-    await supabase.from('order_email_logs').insert({ order_id: order.id, event_type: 'custom_message', recipient_email: order.customer_email, subject: subject.trim(), status: 'sent', sent_by: user.email }).catch(() => {});
+    await supabase.from('order_email_logs').insert({ order_id: order.id, event_type: 'custom_message', recipient_email: order.customer_email, subject: subject.trim(), status: 'sent', sent_by: user.email });
     return json(res, 200, { success: true });
   }
 
@@ -1067,7 +1078,7 @@ module.exports = async function handler(req, res) {
       subject: `[Admin] Reset download count for "${items[idx].title}" (was ${prevCount}, now 0)`,
       status: 'admin_action',
       sent_by: user.email,
-    }).catch(() => {});
+    });
     return json(res, 200, { success: true, items: data.items });
   }
 
@@ -1095,7 +1106,7 @@ module.exports = async function handler(req, res) {
       subject: `[Admin] Increased download limit for "${items[idx].title}" from ${prevLimit} to ${newLimit} (+${add})`,
       status: 'admin_action',
       sent_by: user.email,
-    }).catch(() => {});
+    });
     return json(res, 200, { success: true, items: data.items });
   }
 

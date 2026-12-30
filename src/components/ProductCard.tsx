@@ -5,6 +5,7 @@ import { useRouter } from '../lib/router';
 import { useLang } from '../lib/lang';
 import { useFavorites } from '../lib/favorites';
 import { useAuth } from '../lib/auth';
+import { variantStock } from '../lib/shop';
 
 export default function ProductCard({ product, priority = false }: { product: any; priority?: boolean }) {
   const { theme } = useTheme();
@@ -30,7 +31,7 @@ export default function ProductCard({ product, priority = false }: { product: an
 
   // Build options list from product config
   const options: { id: string; name: string; type: 'physical' | 'digital'; priceTHB: number; priceUSD: number | null }[] = [];
-  const physicalVariants = (product.variants || []).filter((v: any) => v.enabled !== false);
+  const physicalVariants = (product.variants || []).filter((v: any) => v.enabled !== false && (variantStock(v) ?? 1) > 0);
   physicalVariants.forEach((v: any) => {
     const vTHB = Number(v.price_thb) > 0 ? Number(v.price_thb) : priceTHB;
     const vUSD = Number(v.price_usd) > 0 ? Number(v.price_usd) : priceUSD;
