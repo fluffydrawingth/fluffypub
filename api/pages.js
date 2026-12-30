@@ -128,12 +128,12 @@ async function handleFreeDownloads(req, res) {
     });
     const url = await getSignedUrl(client, command, { expiresIn: 300 }); // 5 min
 
-    // Increment counter (fire-and-forget, don't block the response)
-    supabase.from('free_downloads').update({
+    // Increment counter. Awaited: Cloudflare stops unfinished work once the reply is sent.
+    await supabase.from('free_downloads').update({
       download_count: (item.download_count || 0) + 1,
       last_download_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    }).eq('id', id).then(() => {}).catch(() => {});
+    }).eq('id', id).then(() => {}, () => {});
 
     return json(res, 200, { url, fileName: item.r2_file_name });
   }
