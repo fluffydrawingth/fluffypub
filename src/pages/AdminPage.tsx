@@ -95,7 +95,13 @@ export default function AdminPage() {
 
   return (
     <div style={{ display:'flex', minHeight:'100vh', background:'#f9fafb', fontFamily:'inherit' }}>
-      <style>{`@media(min-width:768px){.admin-sidebar{display:flex!important;position:sticky!important;top:0;height:100vh;}}`}</style>
+      <style>{`@media(min-width:768px){.admin-sidebar{display:flex!important;position:sticky!important;top:0;height:100vh;}}
+      /* Phones: every admin table scrolls sideways instead of being cut off. */
+      @media(max-width:767px){.admin-main div:has(> table){overflow-x:auto!important;-webkit-overflow-scrolling:touch;}.admin-main th{white-space:nowrap;}.admin-product-title{min-width:150px;}
+        .admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;}.admin-statuses{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+        /* Orders: one column, with the opened order above the list. */
+        .admin-orders{grid-template-columns:minmax(0,1fr)!important;}.admin-order-detail{order:-1;position:static!important;max-height:none!important;scroll-margin-top:60px;}
+        .admin-theme{grid-template-columns:minmax(0,1fr)!important;padding:16px!important;}}`}</style>
 
       {/* Desktop sidebar */}
       <div className="admin-sidebar" style={{ display:'none', flexDirection:'column', width:220, flexShrink:0 }}>
@@ -113,7 +119,7 @@ export default function AdminPage() {
       </div>
 
       {/* Main content */}
-      <div style={{ flex:1, overflow:'auto', minWidth:0 }}>
+      <div className="admin-main" style={{ flex:1, overflow:'auto', minWidth:0 }}>
         {/* Mobile top bar */}
         <div style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 16px', background:'white', borderBottom:'1px solid #f3f4f6', position:'sticky', top:0, zIndex:30 }} className="admin-topbar">
           <style>{`@media(min-width:768px){.admin-topbar{display:none!important;}}`}</style>
@@ -255,7 +261,7 @@ function DashboardTab() {
       </div>
 
       {/* Top stats */}
-      <div style={{display:'grid',gridTemplateColumns:'repeat(5,1fr)',gap:14,marginBottom:20}}>
+      <div className="admin-stats" style={{display:'grid',gridTemplateColumns:'repeat(5,1fr)',gap:14,marginBottom:20}}>
         {topCards.map(s=>(
           <div key={s.label} style={{...card,padding:18}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
@@ -270,7 +276,7 @@ function DashboardTab() {
       </div>
 
       {/* Status breakdown */}
-      <div style={{display:'grid',gridTemplateColumns:'repeat(6,1fr)',gap:10,marginBottom:24}}>
+      <div className="admin-statuses" style={{display:'grid',gridTemplateColumns:'repeat(6,1fr)',gap:10,marginBottom:24}}>
         {statusCards.map(s=>(
           <div key={s.label} style={{...card,padding:14,textAlign:'center' as const,cursor:'pointer',borderLeft:`3px solid ${s.color}`}}>
             <div style={{fontSize:22,marginBottom:4}}>{s.icon}</div>
@@ -911,7 +917,7 @@ function ProductsTab() {
               onMouseEnter={e=>(e.currentTarget.style.background='#fafafa')}
               onMouseLeave={e=>(e.currentTarget.style.background='white')}>
               <td style={{padding:'14px 16px',width:52,fontSize:28}}>{pr.cover_image_url?<img src={pr.cover_image_url} style={{width:36,height:36,borderRadius:8,objectFit:'cover'}}/>:pr.image}</td>
-              <td style={{padding:'14px 16px',fontWeight:700,color:'#111827',fontSize:14}}>{pr.title}</td>
+              <td style={{padding:'14px 16px',fontWeight:700,color:'#111827',fontSize:14}}><div className="admin-product-title">{pr.title}</div></td>
               <td style={{padding:'14px 16px',fontSize:13,color:'#6b7280'}}>{pr.artist_name||pr.artistName}</td>
               <td style={{padding:'14px 16px'}}>
                 <div style={{display:'flex',gap:4,flexWrap:'wrap' as const}}>
@@ -1064,6 +1070,8 @@ function OrdersTab() {
     setMsg('');
     setEmailLogs([]);
     loadEmailLogs(o.id);
+    // On phones the order opens above the list, so bring it into view.
+    if (window.innerWidth < 768) setTimeout(()=>document.querySelector('.admin-order-detail')?.scrollIntoView({behavior:'smooth'}), 50);
   };
 
   const save = async () => {
@@ -1265,7 +1273,7 @@ function OrdersTab() {
         })}
       </div>
 
-      <div style={{display:'grid',gridTemplateColumns:'1fr 380px',gap:20,alignItems:'start'}}>
+      <div className="admin-orders" style={{display:'grid',gridTemplateColumns:'1fr 380px',gap:20,alignItems:'start'}}>
         <div style={{...card,overflow:'hidden'}}>
           {(()=>{
             const renderRows = (list: any[]) => list.map(o=>{
@@ -1328,7 +1336,7 @@ function OrdersTab() {
         </div>
 
         {selected&&(
-          <div style={{...card,padding:20,position:'sticky' as const,top:20,maxHeight:'90vh',overflowY:'auto' as const}}>
+          <div className="admin-order-detail" style={{...card,padding:20,position:'sticky' as const,top:20,maxHeight:'90vh',overflowY:'auto' as const}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:14}}>
               <div>
                 <div style={{fontWeight:800,color:'#111827',fontSize:15}}>#{(selected.id||'').slice(-8).toUpperCase()}</div>
@@ -4674,7 +4682,7 @@ function ThemeTab() {
   // TF defined outside component — see below
 
   return (
-    <div style={{padding:32,display:'grid',gridTemplateColumns:'240px 1fr',gap:24}}>
+    <div className="admin-theme" style={{padding:32,display:'grid',gridTemplateColumns:'240px 1fr',gap:24}}>
       <div>
         <div style={{...card,overflow:'hidden',marginBottom:16}}>
           {SECTIONS.map(([id,icon,label])=>(
