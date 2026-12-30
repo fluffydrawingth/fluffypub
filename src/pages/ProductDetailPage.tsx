@@ -9,7 +9,7 @@ import { useLang } from '../lib/lang';
 import { useFavorites } from '../lib/favorites';
 import { useAuth } from '../lib/auth';
 import { absoluteUrl, breadcrumbSchema, cleanText, useSEO } from '../lib/seo';
-import { isOthers, isPhysicalProduct, SHIPPING_OTHERS_THB, variantStock } from '../lib/shop';
+import { isOthers, isPhysicalProduct, SHIPPING_OTHERS_THB, FREE_SHIPPING_MIN_THB, variantStock } from '../lib/shop';
 
 export default function ProductDetailPage({ slug }: { slug: string }) {
   const { theme } = useTheme();
@@ -317,8 +317,8 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
             {(product.is_physical||product.type==='physical') && (
               <div style={{marginTop:10,fontSize:14,color:'#6b7280',background:'#f9fafb',borderRadius:10,padding:'7px 11px'}}>
                 📦 {isOthers(product)
-                  ? tRaw(`ค่าจัดส่ง ฿${SHIPPING_OTHERS_THB} ต่อคำสั่งซื้อ`, `฿${SHIPPING_OTHERS_THB} shipping per order`)
-                  : tRaw('ซื้อ 1 เล่ม +฿25 / 2 เล่มขึ้นไป ส่งฟรี','1 book +฿25 shipping · 2+ books free shipping')}
+                  ? tRaw(`ค่าจัดส่ง ฿${SHIPPING_OTHERS_THB} ต่อคำสั่งซื้อ · ครบ ฿${FREE_SHIPPING_MIN_THB} ส่งฟรี`, `฿${SHIPPING_OTHERS_THB} shipping per order · free from ฿${FREE_SHIPPING_MIN_THB}`)
+                  : tRaw(`ค่าจัดส่ง ฿25 · ส่งฟรีเมื่อซื้อ 2 เล่มขึ้นไป หรือครบ ฿${FREE_SHIPPING_MIN_THB}`, `฿25 shipping · free with 2+ books or from ฿${FREE_SHIPPING_MIN_THB}`)}
               </div>
             )}
           </div>

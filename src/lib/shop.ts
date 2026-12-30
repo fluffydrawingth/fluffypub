@@ -5,17 +5,19 @@ export const isPhysicalProduct = (p: any) =>
 
 export const isOthers = (p: any) => p?.shop_section === 'others';
 
-// Same rule as api/_pricing.js (the server decides what is charged): change them together.
-// Coloring books only: one book pays 25, two or more ship free.
-// Any "others" item: one flat fee, unless two or more books already ship it free.
+// Same rule as api/_pricing.js: change them together.
+// Free shipping: two or more coloring books, or products worth 500 baht or more.
+// Otherwise one flat fee: the book fee, or the "others" fee if any such item is in the order.
+export const FREE_SHIPPING_MIN_THB = 500;
 export const SHIPPING_BOOK_THB = 25;
 export const SHIPPING_OTHERS_THB = 25;
-export function shippingFee(items: { optionType: string; shopSection?: string; qty: number }[]) {
+export function shippingFee(items: { optionType: string; shopSection?: string; qty: number; unitPriceTHB: number }[]) {
   const qty = (others: boolean) => items
     .filter(i => i.optionType === 'physical' && (i.shopSection === 'others') === others)
     .reduce((s, i) => s + i.qty, 0);
   const books = qty(false);
-  if (books >= 2) return 0;
+  const value = items.reduce((s, i) => s + i.unitPriceTHB * i.qty, 0);
+  if (books >= 2 || value >= FREE_SHIPPING_MIN_THB) return 0;
   if (qty(true) > 0) return SHIPPING_OTHERS_THB;
   return books === 1 ? SHIPPING_BOOK_THB : 0;
 }

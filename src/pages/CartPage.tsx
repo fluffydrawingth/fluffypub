@@ -120,7 +120,7 @@ export default function CartPage() {
               )}
               {!isUSD && shippingTHB === 0 && items.some(i => i.optionType === 'physical') && (
                 <div style={{ fontSize: 11, color: '#10b981', textAlign: 'right' as const }}>
-                  {tRaw('ซื้อ 2+ เล่ม ส่งฟรี 🎉', '2+ books = free shipping 🎉')}
+                  {tRaw('ส่งฟรี 🎉 (หนังสือ 2 เล่ม หรือครบ ฿500)', 'Free shipping 🎉 (2+ books or ฿500+)')}
                 </div>
               )}
               {isUSD && items.some(i => i.unitPriceUSD == null) && (

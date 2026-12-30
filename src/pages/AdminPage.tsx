@@ -703,7 +703,7 @@ function ProductsTab() {
                 </div>
                 <div style={{fontSize:11,color:'#92400e',marginTop:8,lineHeight:1.6}}>
                   {Number(priceTHB)>0 && `Of the ฿${priceTHB} price: artist ${Math.round(Number(physicalRoyaltyTHB||0)/Number(priceTHB)*100)}%, creator ${Math.round(Number(creatorThb||0)/Number(priceTHB)*100)}%. `}
-                  Both amounts apply to every variant. Shipping is one flat ฿25 per order.
+                  Both amounts apply to every variant. Shipping is ฿25 per order, free from ฿500 or with 2+ coloring books.
                 </div>
               </div>}
             </div>

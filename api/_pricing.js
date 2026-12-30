@@ -25,8 +25,9 @@ function findOption(product, item) {
 }
 
 // Same rule as src/lib/shop.ts: change them together.
-// Coloring books only: one book pays 25, two or more ship free.
-// Any "others" item: one flat fee, unless two or more books already ship it free.
+// Free shipping: two or more coloring books, or products worth 500 baht or more.
+// Otherwise one flat fee: the book fee, or the "others" fee if any such item is in the order.
+const FREE_SHIPPING_MIN_THB = 500;
 const SHIPPING_BOOK_THB = 25;
 const SHIPPING_OTHERS_THB = 25;
 function shippingFee(lines) {
@@ -34,7 +35,8 @@ function shippingFee(lines) {
     .filter(l => l.optionType === 'physical' && (l.product.shop_section === 'others') === (section === 'others'))
     .reduce((s, l) => s + l.qty, 0);
   const books = qty('books');
-  if (books >= 2) return 0;
+  const value = money(lines.reduce((s, l) => s + l.unitPriceTHB * l.qty, 0));
+  if (books >= 2 || value >= FREE_SHIPPING_MIN_THB) return 0;
   if (qty('others') > 0) return SHIPPING_OTHERS_THB;
   return books === 1 ? SHIPPING_BOOK_THB : 0;
 }
