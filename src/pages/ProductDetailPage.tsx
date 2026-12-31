@@ -229,7 +229,7 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
             {/* Type badges */}
             <div style={{display:'flex',gap:6,marginBottom:14,flexWrap:'wrap' as const}}>
               {(product.is_digital||product.type==='digital'||product.type==='both') && <span style={{background:'#dbeafe',color:'#1d4ed8',borderRadius:20,padding:'3px 10px',fontSize:13,fontWeight:700}}>⬇️ {t('digital')}</span>}
-              {(product.is_physical||product.type==='physical'||product.type==='both') && <span style={{background:'#d1fae5',color:'#065f46',borderRadius:20,padding:'3px 10px',fontSize:13,fontWeight:700}}>📦 {t('physical')}</span>}
+              {(product.is_physical||product.type==='physical'||product.type==='both') && <span style={{background:'#d1fae5',color:'#065f46',borderRadius:20,padding:'3px 10px',fontSize:13,fontWeight:700}}>📦 {isOthers(product) ? tRaw('สินค้าจัดส่ง','Physical product') : t('physical')}</span>}
               {product.pages>0 && <span style={{background:p+'12',color:p,borderRadius:20,padding:'3px 10px',fontSize:13,fontWeight:700}}>📄 {product.pages} {tRaw('หน้า','pages')}</span>}
             </div>
 

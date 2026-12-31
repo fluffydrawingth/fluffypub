@@ -17,10 +17,12 @@ export default function Navbar() {
   const [navOpen, setNavOpen] = React.useState(false);
 
   // "Others" appears in the menu only once there is something to buy in it.
-  const [hasOthers, setHasOthers] = React.useState(false);
+  // Their addresses are also kept, to highlight the right menu on a product page.
+  const [otherKeys, setOtherKeys] = React.useState<string[]>([]);
+  const hasOthers = otherKeys.length > 0;
   React.useEffect(() => {
     api.getProducts()
-      .then((d: any) => setHasOthers(Array.isArray(d) && d.some(x => isPhysicalProduct(x) && isOthers(x))))
+      .then((d: any) => setOtherKeys(Array.isArray(d) ? d.filter(x => isPhysicalProduct(x) && isOthers(x)).flatMap(x => [x.id, x.slug]) : []))
       .catch(() => {});
   }, [route.path]);
 
@@ -38,7 +40,9 @@ export default function Navbar() {
     setCurrency(next);
   };
 
-  const isActive = (p: string) => route.path === p || route.path.startsWith(p + '/');
+  // Coloring books and other goods share the /products/... address.
+  const onOthersProduct = route.path === '/products/:slug' && otherKeys.includes(route.params?.slug || '');
+  const isActive = (p: string) => onOthersProduct ? p === '/others' : route.path === p || route.path.startsWith(p + '/');
   const p = theme.primaryColor;
   const handleLogout = async () => { await logout(); navigate('/'); };
   const ADMIN_EMAIL = 'fluffydrawing.th@gmail.com';
