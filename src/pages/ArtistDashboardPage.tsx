@@ -4,7 +4,7 @@ import { useRouter } from '../lib/router';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import ImageUpload from '../components/ImageUpload';
-import { defaultDigitalRoyaltyPct } from '../lib/shop';
+import { defaultDigitalRoyaltyPct, physicalRoyaltyTHB } from '../lib/shop';
 
 type Tab = 'overview' | 'profile' | 'products' | 'sales' | 'earnings';
 
@@ -14,7 +14,6 @@ const MONTHS = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','
 const PAID_STATUSES = new Set(['paid','packing','shipped','delivered']);
 
 // Default royalty/fee values (used when product has no override)
-const DEFAULT_PHYSICAL_ROYALTY_THB = 100;
 
 export default function ArtistDashboardPage() {
   const { theme } = useTheme();
@@ -135,8 +134,7 @@ function calcEarningsForOrders(orders: any[], productMap: Map<string, any>) {
           earningTHB += unitTHB * pct * qty;
         }
       } else {
-        const royalty = product?.artist_physical_royalty_thb ?? DEFAULT_PHYSICAL_ROYALTY_THB;
-        earningTHB += royalty * qty;
+        earningTHB += physicalRoyaltyTHB(product, i.optionId) * qty;
       }
     }
   }
@@ -352,8 +350,7 @@ function ArtistSales({ p }: any) {
                     earningDisplay = <span style={{ color:'#059669', fontWeight:800 }}>{thb(unitTHB * pct * qty)}</span>;
                   }
                 } else {
-                  const royalty = product?.artist_physical_royalty_thb ?? DEFAULT_PHYSICAL_ROYALTY_THB;
-                  earningDisplay = <span style={{ color:'#059669', fontWeight:800 }}>{thb(royalty * qty)}</span>;
+                  earningDisplay = <span style={{ color:'#059669', fontWeight:800 }}>{thb(physicalRoyaltyTHB(product, item.optionId) * qty)}</span>;
                 }
               }
 

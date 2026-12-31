@@ -1,5 +1,5 @@
 const { supabase, requireAuth, json, jsonPublic } = require('./_lib');
-const { withSections } = require('./_sections');
+const { withSections, hideAmounts } = require('./_sections');
 
 // Takes a removed artist's products off the shop. They become drafts, so orders
 // and download access are untouched and an admin can show them again.
@@ -302,7 +302,7 @@ module.exports = async function handler(req, res) {
       const { data: products } = await supabase.from('products').select('id,title,title_th,title_en,slug,image,cover_image_url,price,price_thb,price_usd,category,categories,product_category_id,type,is_digital,is_physical,variants,is_new').eq('artist_id', data.id).eq('active', true).eq('status','published');
       // Same response for every caller (no admin/private variant of a
       // single artist's public profile) — safe to edge-cache.
-      return jsonPublic(res, 200, { ...data, products: await withSections(products) }, 60);
+      return jsonPublic(res, 200, { ...data, products: hideAmounts(await withSections(products)) }, 60);
     }
     const { data: artists } = await supabase.from('profiles')
       .select('id,name,username,artist_slug,bio,cover_image_url,avatar_url,website,social_links,artist_status,created_at,artist_id')

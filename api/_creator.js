@@ -8,9 +8,11 @@ const round2 = n => Math.round(n * 100) / 100;
 // entered on them (none entered means no commission).
 function creatorEarnings(lines) {
   return round2(lines.filter(l => l.optionType === 'physical').reduce((sum, l) => {
-    const own = l.product.affiliate_commission_thb;
+    // The chosen variant's own amount comes first, then the product's.
+    const variant = (l.product.variants || []).find(v => (v.id || '') === (l.optionId || ''));
+    const own = [variant?.creator_thb, l.product.affiliate_commission_thb].find(x => x !== null && x !== undefined && x !== '');
     const standard = l.product.shop_section === 'others' ? 0 : l.unitPriceTHB * BOOK_CREATOR_PCT / 100;
-    const each = own === null || own === undefined || own === '' ? standard : Number(own);
+    const each = own === undefined ? standard : Number(own);
     return sum + round2(each) * l.qty;
   }, 0));
 }

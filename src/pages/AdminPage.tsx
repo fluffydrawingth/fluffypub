@@ -12,7 +12,7 @@ import ImageCropEditor from '../components/ImageCropEditor';
 import HtmlEditor from '../components/HtmlEditor';
 import ColorLabAdminTab from '../components/ColorLabAdminTab';
 import { NotificationsCard, NotificationPopup, useAdminNotifications } from '../components/AdminNotifications';
-import { defaultDigitalRoyaltyPct } from '../lib/shop';
+import { defaultDigitalRoyaltyPct, physicalRoyaltyTHB as royaltyPerItem } from '../lib/shop';
 
 const ADMIN_EMAIL = 'fluffydrawing.th@gmail.com';
 type Tab = 'dashboard'|'products'|'orders'|'artists'|'artist-requests'|'payouts'|'affiliate-requests'|'affiliates'|'community'|'categories'|'journal'|'free-downloads'|'legal'|'policies'|'theme'|'lang'|'color-lab';
@@ -716,7 +716,7 @@ function ProductsTab() {
                 </div>
                 <div style={{fontSize:11,color:'#92400e',marginTop:8,lineHeight:1.6}}>
                   {Number(priceTHB)>0 && `Of the ฿${priceTHB} price: artist ${Math.round(Number(physicalRoyaltyTHB||0)/Number(priceTHB)*100)}%, creator ${Math.round(Number(creatorThb||0)/Number(priceTHB)*100)}%. `}
-                  Both amounts apply to every variant. Shipping is ฿25 per order, free from ฿500 or with 2+ coloring books.
+                  These are used for variants without their own amount (see Product Variants below). Shipping is ฿25 per order, free from ฿500 or with 2+ coloring books.
                 </div>
               </div>}
             </div>
@@ -878,7 +878,9 @@ function ProductsTab() {
             <div style={{gridColumn:'1/-1'}}>{inp('Tags (comma-separated)', tags, setTags, 'bunnies, garden, spring')}</div>
             <div style={{gridColumn:'1/-1'}}>{inp('Search Keywords (comma-separated, Thai/English)', searchKeywords, setSearchKeywords, 'เงือก, นางเงือก, ทะเล, ocean, sea, mermaid')}</div>
             <div style={{gridColumn:'1/-1'}}>
-              <VariantsEditor variants={variants} onChange={setVariants} />
+              <VariantsEditor variants={variants} onChange={setVariants}
+                artistDefault={physicalRoyaltyTHB || (shopSection==='books' ? '100' : '')}
+                creatorDefault={creatorThb || (shopSection==='books' ? '6%' : '')} />
             </div>
           </div>
           <div style={{display:'flex',gap:10,marginTop:20}}>
@@ -5577,7 +5579,7 @@ function FooterCMSEditor({ footer, onFooterChange }: { footer: FooterConfig; onF
 }
 
 // ── Variants Editor ───────────────────────────────────────────────────────────
-function VariantsEditor({ variants, onChange }: { variants: any[]; onChange: (v: any[]) => void }) {
+function VariantsEditor({ variants, onChange, artistDefault, creatorDefault }: { variants: any[]; onChange: (v: any[]) => void; artistDefault: string; creatorDefault: string }) {
   const vuid = () => Math.random().toString(36).slice(2, 9);
 
   const add = () => onChange([...variants, { id: vuid(), name: '', price_thb: '', price_usd: '', enabled: true, stock: '', stock_quantity: '' }]);
@@ -5657,6 +5659,19 @@ function VariantsEditor({ variants, onChange }: { variants: any[]; onChange: (v:
             <button onClick={() => move(i, -1)} disabled={i === 0} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #e5e7eb', background: 'white', cursor: i === 0 ? 'not-allowed' : 'pointer', opacity: i === 0 ? 0.4 : 1, fontSize: 11 }}>↑</button>
             <button onClick={() => move(i, 1)} disabled={i === variants.length - 1} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #e5e7eb', background: 'white', cursor: i === variants.length - 1 ? 'not-allowed' : 'pointer', opacity: i === variants.length - 1 ? 0.4 : 1, fontSize: 11 }}>↓</button>
             <button onClick={() => del(v.id)} style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #fca5a5', background: '#fef2f2', cursor: 'pointer', fontSize: 11, color: '#ef4444' }}>✕</button>
+          </div>
+          {/* This choice's own amounts. Empty = the product's amount. */}
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' as const, alignItems: 'center', marginTop: 8, fontSize: 11, color: '#92400e', fontWeight: 700 }}>
+            {([['artist_royalty_thb', 'ค่าศิลปิน / Artist ฿', artistDefault], ['creator_thb', 'ค่า Creator ฿', creatorDefault]] as const).map(([key, label, fallback]) => (
+              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {label}
+                <input type="number" min="0" value={v[key] ?? ''} onChange={e => update(v.id, key, e.target.value)}
+                  placeholder={fallback ? `${fallback}` : '—'}
+                  style={{ width: 90, padding: '6px 8px', borderRadius: 8, border: '1.5px solid #e5e7eb', fontSize: 12, outline: 'none', fontFamily: 'inherit' }} />
+              </label>
+            ))}
+            {Number(v.price_thb) > 0 && v.artist_royalty_thb !== undefined && v.artist_royalty_thb !== '' &&
+              <span style={{ fontWeight: 500 }}>ศิลปินได้ {Math.round(Number(v.artist_royalty_thb) / Number(v.price_thb) * 100)}% ของ ฿{v.price_thb}</span>}
           </div>
         </div>
       ))}
@@ -6033,7 +6048,6 @@ function FreeDownloadsTab() {
 // ── Artist Payouts ─────────────────────────────────────────────────────────
 
 const PAID_STATUSES_PAYOUT = new Set(['paid','packing','shipped','delivered']);
-const DEFAULT_PHYSICAL_ROYALTY = 100;
 
 function calcPayoutBreakdown(orders: any[], productMap: Map<string,any>, month: number, year: number) {
   let physicalQty = 0, physicalEarningTHB = 0;
@@ -6063,7 +6077,7 @@ function calcPayoutBreakdown(orders: any[], productMap: Map<string,any>, month: 
           digitalEarningTHB += unit * pct * qty;
         }
       } else {
-        const royalty = product?.artist_physical_royalty_thb ?? DEFAULT_PHYSICAL_ROYALTY;
+        const royalty = royaltyPerItem(product, i.optionId);
         physicalQty += qty;
         physicalEarningTHB += royalty * qty;
       }

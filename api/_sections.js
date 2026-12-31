@@ -26,4 +26,10 @@ async function withSections(rows) {
   });
 }
 
-module.exports = { BOOKS_SLUG, bookCategoryId, withSections };
+// Variants may carry artist and creator amounts. Shoppers must not receive them.
+const hideAmounts = rows => (rows || []).map(p => ({
+  ...p,
+  variants: Array.isArray(p.variants) ? p.variants.map(({ artist_royalty_thb, creator_thb, ...v }) => v) : p.variants,
+}));
+
+module.exports = { BOOKS_SLUG, bookCategoryId, withSections, hideAmounts };

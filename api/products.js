@@ -1,6 +1,6 @@
 // /api/products, /api/products?id=xxx
 const { supabase, requireAuth, getUser, json, jsonPublic } = require('./_lib');
-const { BOOKS_SLUG, bookCategoryId, withSections } = require('./_sections');
+const { BOOKS_SLUG, bookCategoryId, withSections, hideAmounts } = require('./_sections');
 
 const PRODUCT_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,artist_slug,category,categories,description,description_th,description_en,rich_description,image,cover_image_url,type,is_physical,is_digital,pages,rating,reviews,tags,search_keywords,featured,bestseller,is_new,is_hot,active,status,shipping_required,shipping_note,digital_download_url,download_instruction,physical_stock,variants,title_th,title_en,price_thb,price_usd,r2_key,r2_file_name,file_size,file_type,created_at,product_category_id,artist_physical_royalty_thb,digital_platform_fee_thb,digital_platform_fee_usd,digital_artist_royalty_percent,commission_enabled,creator_commission_percent,minimum_price_thb,minimum_price_usd,affiliate_commission_thb';
 // What anyone can see. No download links, file keys, royalty or commission settings.
@@ -34,6 +34,10 @@ async function shopFields(body) {
   };
 }
 
+// A variant's own artist and creator amounts are optional, but never negative.
+const badVariantAmount = variants => (Array.isArray(variants) ? variants : []).some(v =>
+  [v?.artist_royalty_thb, v?.creator_thb].some(x => x !== undefined && x !== null && x !== '' && !(Number(x) >= 0)));
+
 module.exports = async function handler(req, res) {
   const id = req.query.id;
 
@@ -62,7 +66,7 @@ module.exports = async function handler(req, res) {
     // The admin variant is a different URL (?admin=1) — different cache
     // key — so only the plain public listing is safe to edge-cache here.
     if (isAdmin) return json(res, 200, await withSections(data));
-    return jsonPublic(res, 200, await withSections(data), 60);
+    return jsonPublic(res, 200, hideAmounts(await withSections(data)), 60);
   }
 
   // GET single product by id or slug
@@ -74,7 +78,7 @@ module.exports = async function handler(req, res) {
     const { data, error } = await query.single();
     // Hidden and deleted products must not be reachable by direct link either.
     if (error || !data || data.active === false || data.status !== 'published') return json(res, 404, { error: 'Not found' });
-    return json(res, 200, (await withSections([data]))[0]);
+    return json(res, 200, hideAmounts(await withSections([data]))[0]);
   }
 
   // Creating, changing and deleting products is admin-only: the artist dashboard
@@ -84,6 +88,7 @@ module.exports = async function handler(req, res) {
     const user = await requireAuth(req, res, ['admin']);
     if (!user) return;
     const { title, price, category, categories, description = '', rich_description, image = '🎨', cover_image_url, type, is_physical = false, is_digital = true, pages = 0, tags = [], original_price, status = 'published', digital_download_url, download_instruction, physical_stock = 0, shipping_required = false, shipping_note = '', artist_id, title_th, title_en, price_thb, price_usd, description_th, description_en, r2_key, r2_file_name, file_size, file_type, artist_physical_royalty_thb, digital_artist_royalty_percent, commission_enabled, creator_commission_percent, minimum_price_thb, minimum_price_usd, shop_section } = req.body || {};
+    if (badVariantAmount(req.body?.variants)) return json(res, 400, { error: 'Variant amounts must be 0 or more.' });
     const shop = await shopFields(req.body || {});
     if (shop.error) return json(res, 400, { error: shop.error });
     // Items in "others" use their product type instead of a coloring theme.
@@ -149,6 +154,7 @@ module.exports = async function handler(req, res) {
     if (!user) return;
     const { data: product } = await supabase.from('products').select('artist_id').eq('id', id).single();
     if (!product) return json(res, 404, { error: 'Not found' });
+    if (badVariantAmount(req.body?.variants)) return json(res, 400, { error: 'Variant amounts must be 0 or more.' });
     const allowed = ['title','price','original_price','category','categories','description','description_th','description_en','rich_description','image','cover_image_url','type','is_physical','is_digital','pages','tags','search_keywords','active','status','physical_stock','shipping_required','shipping_note','variants','title_th','title_en','price_thb','price_usd','featured','bestseller','is_new','is_hot','digital_download_url','download_instruction','artist_id','artist_name','r2_key','r2_file_name','file_size','file_type','artist_physical_royalty_thb','digital_platform_fee_thb','digital_platform_fee_usd','digital_artist_royalty_percent','commission_enabled','creator_commission_percent','minimum_price_thb','minimum_price_usd'];
     const updates = { updated_at: new Date().toISOString() };
     allowed.forEach(k => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });

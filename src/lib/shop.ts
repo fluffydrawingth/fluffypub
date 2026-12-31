@@ -36,6 +36,15 @@ export const variantStock = (v: any): number | null => {
   return raw === undefined || raw === null || raw === '' ? null : Number(raw);
 };
 
+// What the artist gets for one printed item: the chosen variant's own amount,
+// else the product's amount, else 100 baht.
+export const DEFAULT_PHYSICAL_ROYALTY_THB = 100;
+const amount = (x: any) => (x === undefined || x === null || x === '' ? null : Number(x));
+export const physicalRoyaltyTHB = (product: any, optionId?: string): number => {
+  const variant = (product?.variants || []).find((v: any) => (v.id || '') === (optionId || ''));
+  return amount(variant?.artist_royalty_thb) ?? amount(product?.artist_physical_royalty_thb) ?? DEFAULT_PHYSICAL_ROYALTY_THB;
+};
+
 // Artist share of a digital sale when the product has no rate of its own. It
 // changed from 80% to 70% at the start of 2027; orders placed before that keep
 // the old rate, so earlier earnings do not change.
