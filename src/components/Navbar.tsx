@@ -119,14 +119,14 @@ export default function Navbar() {
               {menuOpen && (
                 <div style={{ position:'absolute', right:0, top:'calc(100% + 8px)', background:'white', borderRadius:16, boxShadow:'0 8px 32px rgba(0,0,0,0.12)', border:`1.5px solid ${p}15`, minWidth:180, zIndex:200, overflow:'hidden' }}>
                   <div style={{ padding:'10px 16px', borderBottom:`1px solid ${p}10`, fontSize:12.5, color:'#888' }}>{user.email}</div>
-                  <button onClick={()=>{navigate(dashPath);setMenuOpen(false);}} style={{ width:'100%', padding:'10px 16px', textAlign:'left', background:'none', border:'none', cursor:'pointer', fontSize:14.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
-                    {isAdmin ? '⚙️ Admin Panel' : isArtist ? '🎨 Artist Dashboard' : `👤 ${t('profile')}`}
-                  </button>
                   {isStaff && (
                     <button onClick={()=>{navigate('/admin');setMenuOpen(false);}} style={{ width:'100%', padding:'10px 16px', textAlign:'left', background:'none', border:'none', cursor:'pointer', fontSize:14.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
                       ⚙️ Admin Panel
                     </button>
                   )}
+                  <button onClick={()=>{navigate(dashPath);setMenuOpen(false);}} style={{ width:'100%', padding:'10px 16px', textAlign:'left', background:'none', border:'none', cursor:'pointer', fontSize:14.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
+                    {isAdmin ? '⚙️ Admin Panel' : isArtist ? '🎨 Artist Dashboard' : `👤 ${t('profile')}`}
+                  </button>
                   {isAffiliate && (
                     <button onClick={()=>{navigate('/affiliate-dashboard');setMenuOpen(false);}} style={{ width:'100%', padding:'10px 16px', textAlign:'left', background:'none', border:'none', cursor:'pointer', fontSize:14.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
                       🤝 Fluffy Creator Dashboard
@@ -182,14 +182,14 @@ export default function Navbar() {
           <div style={{ borderTop:`1px solid ${p}15`, marginTop:8, paddingTop:8 }}>
             {user ? (
               <>
-                <button onClick={()=>handleNav(dashPath)} style={{ display:'block', width:'100%', textAlign:'left', background:'none', border:'none', cursor:'pointer', padding:'11px 14px', borderRadius:12, fontSize:15.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
-                  {isAdmin ? '⚙️ Admin Panel' : isArtist ? '🎨 Artist Dashboard' : `👤 ${t('profile')}`}
-                </button>
                 {isStaff && (
                   <button onClick={()=>handleNav('/admin')} style={{ display:'block', width:'100%', textAlign:'left', background:'none', border:'none', cursor:'pointer', padding:'11px 14px', borderRadius:12, fontSize:15.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
                     ⚙️ Admin Panel
                   </button>
                 )}
+                <button onClick={()=>handleNav(dashPath)} style={{ display:'block', width:'100%', textAlign:'left', background:'none', border:'none', cursor:'pointer', padding:'11px 14px', borderRadius:12, fontSize:15.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
+                  {isAdmin ? '⚙️ Admin Panel' : isArtist ? '🎨 Artist Dashboard' : `👤 ${t('profile')}`}
+                </button>
                 {isAffiliate && (
                   <button onClick={()=>handleNav('/affiliate-dashboard')} style={{ display:'block', width:'100%', textAlign:'left', background:'none', border:'none', cursor:'pointer', padding:'11px 14px', borderRadius:12, fontSize:15.5, fontWeight:700, color:theme.textColor, fontFamily:theme.fontFamily }}>
                     🤝 Fluffy Creator Dashboard
