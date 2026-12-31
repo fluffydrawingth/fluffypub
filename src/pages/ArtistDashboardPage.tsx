@@ -4,6 +4,7 @@ import { useRouter } from '../lib/router';
 import { useAuth } from '../lib/auth';
 import { api } from '../lib/api';
 import ImageUpload from '../components/ImageUpload';
+import { defaultDigitalRoyaltyPct } from '../lib/shop';
 
 type Tab = 'overview' | 'profile' | 'products' | 'sales' | 'earnings';
 
@@ -14,7 +15,6 @@ const PAID_STATUSES = new Set(['paid','packing','shipped','delivered']);
 
 // Default royalty/fee values (used when product has no override)
 const DEFAULT_PHYSICAL_ROYALTY_THB = 100;
-const DEFAULT_DIGITAL_ROYALTY_PERCENT = 80; // artist gets 80% of sale price by default
 
 export default function ArtistDashboardPage() {
   const { theme } = useTheme();
@@ -110,10 +110,10 @@ export default function ArtistDashboardPage() {
 
 // ── Earnings calculation helpers ──────────────────────────────────────────────
 
-function digitalRoyaltyPercent(product: any) {
-  // Use product-specific override if set, else default 80%
+function digitalRoyaltyPercent(product: any, orderDate?: string) {
+  // Use product-specific override if set, else the default for the order's date
   const pct = product?.digital_artist_royalty_percent;
-  return (pct != null && pct >= 0 && pct <= 100) ? pct : DEFAULT_DIGITAL_ROYALTY_PERCENT;
+  return (pct != null && pct >= 0 && pct <= 100) ? pct : defaultDigitalRoyaltyPct(orderDate);
 }
 
 function calcEarningsForOrders(orders: any[], productMap: Map<string, any>) {
@@ -126,7 +126,7 @@ function calcEarningsForOrders(orders: any[], productMap: Map<string, any>) {
       const qty = i.qty || 1;
       const isDigital = (i.optionType || i.type) === 'digital';
       if (isDigital) {
-        const pct = digitalRoyaltyPercent(product) / 100;
+        const pct = digitalRoyaltyPercent(product, o.created_at || o.createdAt) / 100;
         if (isUSD) {
           const unitUSD = i.unitPriceUSD ?? i.price_usd ?? 0;
           earningUSD += unitUSD * pct * qty;
@@ -343,7 +343,7 @@ function ArtistSales({ p }: any) {
               let earningDisplay = <span style={{ color:'#94a3b8', fontSize:12 }}>—</span>;
               if (paid) {
                 if (isDigital) {
-                  const pct = digitalRoyaltyPercent(product) / 100;
+                  const pct = digitalRoyaltyPercent(product, o.created_at || o.createdAt) / 100;
                   if (isUSD) {
                     const unitUSD = item.unitPriceUSD ?? item.price_usd ?? 0;
                     earningDisplay = <span style={{ color:'#0070ba', fontWeight:800 }}>${(unitUSD * pct * qty).toFixed(2)}</span>;

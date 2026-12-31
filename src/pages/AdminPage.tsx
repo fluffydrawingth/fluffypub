@@ -12,6 +12,7 @@ import ImageCropEditor from '../components/ImageCropEditor';
 import HtmlEditor from '../components/HtmlEditor';
 import ColorLabAdminTab from '../components/ColorLabAdminTab';
 import { NotificationsCard, NotificationPopup, useAdminNotifications } from '../components/AdminNotifications';
+import { defaultDigitalRoyaltyPct } from '../lib/shop';
 
 const ADMIN_EMAIL = 'fluffydrawing.th@gmail.com';
 type Tab = 'dashboard'|'products'|'orders'|'artists'|'artist-requests'|'payouts'|'affiliate-requests'|'affiliates'|'community'|'categories'|'journal'|'free-downloads'|'legal'|'policies'|'theme'|'lang'|'color-lab';
@@ -807,9 +808,9 @@ function ProductsTab() {
 
                 <div style={{marginBottom:8}}>{inp('Download Instructions', downloadInstruction, setDownloadInstruction, 'วิธีดาวน์โหลดไฟล์ / How to access download...', false)}</div>
                 <div style={{margin:'12px 0 8px'}}>
-                  {inp('Artist Royalty % (default 80)', digitalRoyaltyPct, setDigitalRoyaltyPct, '80', 'number')}
+                  {inp('Artist Royalty % (default 70)', digitalRoyaltyPct, setDigitalRoyaltyPct, '70', 'number')}
                 </div>
-                <div style={{fontSize:11,color:'#1d4ed8',marginBottom:8}}>Artist earns: sale price × royalty % — e.g. 80% means artist gets 80%, platform keeps 20%</div>
+                <div style={{fontSize:11,color:'#1d4ed8',marginBottom:8}}>Artist earns: sale price × royalty % — e.g. 70% means artist gets 70%, platform keeps 30%</div>
                 <div style={{fontSize:12,color:'#1d4ed8',background:'#dbeafe',borderRadius:8,padding:'8px 12px'}}>
                   💡 ไฟล์จะถูกเก็บใน Cloudflare R2 — ลิงค์ดาวน์โหลดจะถูกสร้างเมื่อลูกค้าชำระเงินแล้ว
                 </div>
@@ -6029,7 +6030,6 @@ function FreeDownloadsTab() {
 
 const PAID_STATUSES_PAYOUT = new Set(['paid','packing','shipped','delivered']);
 const DEFAULT_PHYSICAL_ROYALTY = 100;
-const DEFAULT_DIGITAL_PCT = 80;
 
 function calcPayoutBreakdown(orders: any[], productMap: Map<string,any>, month: number, year: number) {
   let physicalQty = 0, physicalEarningTHB = 0;
@@ -6046,7 +6046,7 @@ function calcPayoutBreakdown(orders: any[], productMap: Map<string,any>, month: 
       const isDigital = (i.optionType || i.type) === 'digital';
       const product = productMap.get(i.productId || i.product_id || '');
       if (isDigital) {
-        const pct = (product?.digital_artist_royalty_percent ?? DEFAULT_DIGITAL_PCT) / 100;
+        const pct = (product?.digital_artist_royalty_percent ?? defaultDigitalRoyaltyPct(o.created_at || o.createdAt)) / 100;
         if (isUSD) {
           const unit = i.unitPriceUSD ?? i.price_usd ?? 0;
           digitalQtyUSD += qty;

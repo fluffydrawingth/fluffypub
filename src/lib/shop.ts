@@ -28,3 +28,10 @@ export const variantStock = (v: any): number | null => {
   return raw === undefined || raw === null || raw === '' ? null : Number(raw);
 };
 
+// Artist share of a digital sale when the product has no rate of its own. It
+// changed from 80% to 70% at the start of 2027; orders placed before that keep
+// the old rate, so earlier earnings do not change.
+export const DIGITAL_ROYALTY_PCT = 70;
+const DIGITAL_ROYALTY_CHANGED = Date.parse('2027-01-01T00:00:00+07:00');
+export const defaultDigitalRoyaltyPct = (orderDate?: string) =>
+  orderDate && Date.parse(orderDate) < DIGITAL_ROYALTY_CHANGED ? 80 : DIGITAL_ROYALTY_PCT;
