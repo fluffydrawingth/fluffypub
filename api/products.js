@@ -11,7 +11,12 @@ const PUBLIC_SELECT = 'id,title,slug,price,original_price,artist_id,artist_name,
 async function shopFields(body) {
   if (body.shop_section !== 'others') {
     const id = await bookCategoryId();
-    return id ? { product_category_id: id } : { error: 'Coloring book category not found' };
+    if (!id) return { error: 'Coloring book category not found' };
+    // Optional: this book's own creator amount per copy. Empty means the standard 6%.
+    const own = body.affiliate_commission_thb;
+    if (own === undefined) return { product_category_id: id };
+    if (own !== null && own !== '' && !(Number(own) >= 0)) return { error: 'Creator amount per copy must be 0 or more.' };
+    return { product_category_id: id, affiliate_commission_thb: own === null || own === '' ? null : Number(own) };
   }
   const { data: type } = await supabase.from('product_categories').select('id,slug,name_en').eq('id', body.product_category_id || null).single();
   if (!type || type.slug === BOOKS_SLUG) return { error: 'Choose a product type.' };

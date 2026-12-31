@@ -1,6 +1,7 @@
 // /api/orders
 const { supabase, requireAuth, getUser, json, getThemeBranding, requireOrderAccess, forStaff } = require('./_lib');
 const { priceOrder } = require('./_pricing');
+const { creatorEarnings, isSameBuyer } = require('./_creator');
 const { withSections } = require('./_sections');
 const crypto = require('crypto');
 
@@ -585,13 +586,14 @@ module.exports = async function handler(req, res) {
 
     const authUser = await getUser(req);
 
-    // A creator earns a set amount once per order that has coloring books, plus
-    // the amount entered on each "others" product, per item.
-    const hasBooks = priced.lines.some(l => l.optionType === 'physical' && l.product.shop_section !== 'others');
-    const othersEarning = priced.lines
-      .filter(l => l.optionType === 'physical' && l.product.shop_section === 'others')
-      .reduce((s, l) => s + Number(l.product.affiliate_commission_thb || 0) * l.qty, 0);
-    const creatorEarns = perOrder => (hasBooks ? perOrder : 0) + othersEarning;
+    // What this order earns a Fluffy Creator (see _creator.js).
+    const commissionTHB = creatorEarnings(priced.lines);
+    // True when the buyer is the creator, signed in or not.
+    const isOwnPurchase = async creatorId => {
+      if (authUser && authUser.id === creatorId) return true;
+      const { data } = await supabase.from('profiles').select('email,delivery_email,phone').eq('id', creatorId).single();
+      return isSameBuyer(data, customerEmail, customerPhone);
+    };
 
     // ── Affiliate code (physical-only, THB-only, flat discount, validated server-side) ──
     let affiliate = null;        // { code, user_id, discount_thb, commission_thb }
@@ -604,13 +606,13 @@ module.exports = async function handler(req, res) {
       if (!codeRow) return json(res, 400, { error: 'Invalid or inactive affiliate code.' });
       if (!hasPhysical) return json(res, 400, { error: 'Affiliate codes apply to physical products only.' });
       if (physicalSubtotalTHB < 200) return json(res, 400, { error: 'Affiliate code requires at least ฿200 of physical products.' });
-      if (authUser && authUser.id === codeRow.user_id) return json(res, 400, { error: 'You cannot use your own affiliate code.' });
+      if (await isOwnPurchase(codeRow.user_id)) return json(res, 400, { error: 'ใช้โค้ดของตัวเองไม่ได้ / You cannot use your own affiliate code.' });
       // Codes are REUSABLE: any account/email may use a code on as many orders as they
       // like, with no lifetime limit — as long as the code is still active. The only
       // off-switch is the admin deactivating/deleting the code (the .eq('active', true)
       // check above). One affiliate code per order is still enforced (single field).
       const discount = Math.min(Number(codeRow.discount_amount || 0), physicalSubtotalTHB);
-      affiliate = { code, user_id: codeRow.user_id, discount_thb: discount, commission_thb: creatorEarns(Number(codeRow.affiliate_commission || 0)) };
+      affiliate = { code, user_id: codeRow.user_id, discount_thb: discount, commission_thb: commissionTHB };
     }
 
     // ── Fluffy Creator referral (?ref=<creatorId>) — commission only, NO discount ──
@@ -618,12 +620,10 @@ module.exports = async function handler(req, res) {
     // THB order, the buyer isn't the creator, and the creator is an enabled Fluffy Creator.
     // Commission attributes to the creator via the same affiliate_user_id field, so it
     // flows into the existing commission/payout system automatically.
-    if (!affiliate && refCreatorId && hasPhysical && reqCurrency !== 'USD' && (!authUser || authUser.id !== refCreatorId)) {
+    if (!affiliate && refCreatorId && hasPhysical && reqCurrency !== 'USD' && !(await isOwnPurchase(refCreatorId))) {
       const { data: creator } = await supabase.from('profiles').select('id,affiliate_enabled').eq('id', refCreatorId).single();
       if (creator && creator.affiliate_enabled) {
-        const { data: codes } = await supabase.from('affiliate_codes').select('affiliate_commission').eq('user_id', refCreatorId).eq('active', true).limit(1);
-        const commission = (codes && codes.length) ? Number(codes[0].affiliate_commission || 0) : 20;
-        affiliate = { code: null, user_id: refCreatorId, discount_thb: 0, commission_thb: creatorEarns(commission) };
+        affiliate = { code: null, user_id: refCreatorId, discount_thb: 0, commission_thb: commissionTHB };
       }
     }
 
@@ -671,7 +671,7 @@ module.exports = async function handler(req, res) {
     // ── Digital creator commission ledger (separate from physical code/commission) ──
     // Never blocks checkout: if the v8 schema isn't applied, this is skipped silently.
     try {
-      if (refCreatorId && (!authUser || authUser.id !== refCreatorId)) {
+      if (refCreatorId && !(await isOwnPurchase(refCreatorId))) {
         const { data: creator } = await supabase.from('profiles').select('id,affiliate_enabled,affiliate_approved_at').eq('id', refCreatorId).single();
         const approvedAt = creator && creator.affiliate_approved_at ? new Date(creator.affiliate_approved_at) : null;
         // No retroactive commission: creator must be approved before this order

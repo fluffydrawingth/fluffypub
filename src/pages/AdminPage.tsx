@@ -540,7 +540,7 @@ function ProductsTab() {
     setSaving(true); setMsg('');
     const body:any = { title, price:parseFloat(priceTHB)||0, category:themes[0]||'', categories:themes, shop_section:shopSection,
       product_category_id: others ? productTypeId : undefined,
-      affiliate_commission_thb: others ? Number(creatorThb) : undefined,
+      affiliate_commission_thb: creatorThb === '' ? null : Number(creatorThb),
       description,
       rich_description:richBlocks.length?richBlocks:null, image,
       cover_image_url:coverImageUrl||null,
@@ -848,6 +848,7 @@ function ProductsTab() {
                 {shopSection==='books'&&<>
                 <div style={{marginTop:10}}>{inp('Artist Royalty per item THB (default 100)', physicalRoyaltyTHB, setPhysicalRoyaltyTHB, '100', 'number')}</div>
                 <div style={{fontSize:11,color:'#065f46'}}>Artist earns this fixed amount per physical item sold.</div>
+                <div style={{marginTop:10}}>{inp('Fluffy Creator earns per copy ฿ (empty = 6% of price)', creatorThb, setCreatorThb, '6%', 'number')}</div>
                 </>}
               </div>
             )}
@@ -1998,7 +1999,6 @@ function AffiliateRequestsTab() {
   const [approving, setApproving] = useState<string|null>(null);
   const [code, setCode] = useState('');
   const [discount, setDiscount] = useState('10');
-  const [commission, setCommission] = useState('20');
   // Invite-by-search
   const [inviteQ, setInviteQ] = useState('');
   const [inviteResults, setInviteResults] = useState<any[]>([]);
@@ -2021,11 +2021,11 @@ function AffiliateRequestsTab() {
     setTimeout(()=>setMsg(''), 4000);
   };
 
-  const startApprove = (id: string) => { setApproving(approving===id?null:id); setCode(''); setDiscount('10'); setCommission('20'); setMsg(''); };
+  const startApprove = (id: string) => { setApproving(approving===id?null:id); setCode(''); setDiscount('10'); setMsg(''); };
   const approve = async (id: string) => {
     const c = code.toUpperCase().trim();
     if (!/^[A-Z0-9]{1,10}$/.test(c)) { setMsg('⚠️ Code must be uppercase letters/numbers, max 10 chars.'); return; }
-    const res = await api.approveAffiliate(id, { code: c, discount_amount: Number(discount)||10, affiliate_commission: Number(commission)||20 });
+    const res = await api.approveAffiliate(id, { code: c, discount_amount: Number(discount)||10 });
     if (res?.error) { setMsg('⚠️ ' + res.error); return; }
     setApproving(null); setMsg('✓ Approved & code created.'); load();
     setTimeout(()=>setMsg(''), 4000);
@@ -2119,8 +2119,7 @@ function AffiliateRequestsTab() {
                     <input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} placeholder="YING10" maxLength={10} style={{padding:'8px 12px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,fontFamily:'inherit',textTransform:'uppercase',width:140}} />
                     <span style={{fontSize:13,fontWeight:700,color:'#374151'}}>Discount ฿:</span>
                     <input value={discount} onChange={e=>setDiscount(e.target.value)} type="number" style={{padding:'8px 12px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,fontFamily:'inherit',width:80}} />
-                    <span style={{fontSize:13,fontWeight:700,color:'#374151'}}>Commission ฿:</span>
-                    <input value={commission} onChange={e=>setCommission(e.target.value)} type="number" style={{padding:'8px 12px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,fontFamily:'inherit',width:80}} />
+                    <span style={{fontSize:12,color:'#6b7280'}}>Commission: 6% per book</span>
                     <button onClick={()=>approve(r.id)} style={{padding:'8px 18px',borderRadius:10,border:'none',background:P,color:'white',cursor:'pointer',fontSize:13,fontWeight:700}}>Confirm Approve</button>
                     <button onClick={()=>setApproving(null)} style={{padding:'8px 14px',borderRadius:10,border:'1.5px solid #e5e7eb',background:'white',cursor:'pointer',fontSize:13,fontWeight:600,color:'#6b7280'}}>Cancel</button>
                   </div>
@@ -3160,17 +3159,15 @@ function btnS(bg:string,color:string){ return {padding:'4px 9px',borderRadius:8,
 function AffiliateCodeRow({codeRow,onSave,onDelete}:{codeRow:any,onSave:(c:any,u:any)=>void,onDelete:(id:string)=>void}) {
   const [code, setCode] = useState(codeRow.code);
   const [discount, setDiscount] = useState(String(codeRow.discount_amount ?? 10));
-  const [commission, setCommission] = useState(String(codeRow.affiliate_commission ?? 20));
-  const dirty = code!==codeRow.code || Number(discount)!==Number(codeRow.discount_amount) || Number(commission)!==Number(codeRow.affiliate_commission);
+  const dirty = code!==codeRow.code || Number(discount)!==Number(codeRow.discount_amount);
   return (
     <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',padding:'8px 0',borderBottom:'1px solid #f9fafb'}}>
       <input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} style={{padding:'6px 10px',borderRadius:8,border:'1.5px solid #e5e7eb',fontSize:13,fontWeight:700,textTransform:'uppercase',width:120,fontFamily:'inherit'}} />
       <span style={{fontSize:12,color:'#6b7280'}}>Discount ฿</span>
       <input value={discount} onChange={e=>setDiscount(e.target.value)} type="number" style={{padding:'6px 10px',borderRadius:8,border:'1.5px solid #e5e7eb',fontSize:13,width:70,fontFamily:'inherit'}} />
-      <span style={{fontSize:12,color:'#6b7280'}}>Commission ฿</span>
-      <input value={commission} onChange={e=>setCommission(e.target.value)} type="number" style={{padding:'6px 10px',borderRadius:8,border:'1.5px solid #e5e7eb',fontSize:13,width:70,fontFamily:'inherit'}} />
+      <span style={{fontSize:12,color:'#6b7280'}}>Commission 6% per book</span>
       <button onClick={()=>onSave(codeRow,{active:!codeRow.active})} style={{padding:'5px 10px',borderRadius:8,border:'1px solid #e5e7eb',background:codeRow.active?'#d1fae5':'#f3f4f6',cursor:'pointer',fontSize:11,fontWeight:700,color:codeRow.active?'#065f46':'#6b7280'}}>{codeRow.active?'Active':'Inactive'}</button>
-      {dirty&&<button onClick={()=>onSave(codeRow,{code:code.toUpperCase().trim(),discount_amount:Number(discount),affiliate_commission:Number(commission)})} style={{padding:'5px 12px',borderRadius:8,border:'none',background:P,color:'white',cursor:'pointer',fontSize:11,fontWeight:700}}>Save</button>}
+      {dirty&&<button onClick={()=>onSave(codeRow,{code:code.toUpperCase().trim(),discount_amount:Number(discount)})} style={{padding:'5px 12px',borderRadius:8,border:'none',background:P,color:'white',cursor:'pointer',fontSize:11,fontWeight:700}}>Save</button>}
       <button onClick={()=>onDelete(codeRow.id)} style={{padding:'5px 10px',borderRadius:8,border:'1px solid #fca5a5',background:'#fef2f2',cursor:'pointer',fontSize:11,fontWeight:700,color:'#dc2626'}}>Delete</button>
     </div>
   );

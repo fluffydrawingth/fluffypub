@@ -163,7 +163,7 @@ export default function AffiliateDashboardPage() {
         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:24 }}>
           <div style={{ background:'white', borderRadius:14, padding:'14px 16px', boxShadow:'0 2px 10px rgba(0,0,0,0.05)', borderLeft:'4px solid #f59e0b' }}>
             <div style={{ fontSize:13, fontWeight:800, color:'#1e293b', marginBottom:4 }}>📦 {tRaw('สินค้าจัดส่ง (ใช้โค้ด)','Physical products (your code)')}</div>
-            <div style={{ fontSize:12, color:'#64748b', lineHeight:1.6 }}>{tRaw('ลูกค้าใส่โค้ดของคุณตอนชำระเงิน → ลด ฿10 ให้ลูกค้า, คุณได้ ฿20','Customer enters your code at checkout → ฿10 off for them, ฿20 commission for you.')}</div>
+            <div style={{ fontSize:12, color:'#64748b', lineHeight:1.6 }}>{tRaw('ลูกค้าใส่โค้ดของคุณตอนชำระเงิน → ลูกค้าลด ฿10 ต่อคำสั่งซื้อ คุณได้ 6% ของราคาสมุดระบายสีทุกเล่ม','Customer enters your code at checkout → ฿10 off their order, and you earn 6% of the price of every coloring book.')}</div>
           </div>
           <div style={{ background:'white', borderRadius:14, padding:'14px 16px', boxShadow:'0 2px 10px rgba(0,0,0,0.05)', borderLeft:'4px solid #8b5cf6' }}>
             <div style={{ fontSize:13, fontWeight:800, color:'#1e293b', marginBottom:4 }}>💾 {tRaw('สินค้าดิจิทัล (ลิงก์จากโพสต์)','Digital products (community links)')}</div>
@@ -226,7 +226,7 @@ export default function AffiliateDashboardPage() {
               <div style={{ fontSize:11, color:'#888', fontWeight:600, marginBottom:4 }}>{tRaw('โค้ดของฉัน','My Code')}</div>
               <div style={{ fontSize:26, fontWeight:900, color:'#1e293b', letterSpacing:1 }}>{c.code}</div>
               <div style={{ fontSize:12, color:'#64748b', marginTop:6 }}>
-                {tRaw('ส่วนลด','Discount')} {thb(c.discount_amount)} · {tRaw('คอมมิชชัน','Commission')} {thb(c.affiliate_commission)}
+                {tRaw('ส่วนลด','Discount')} {thb(c.discount_amount)} · {tRaw('คอมมิชชัน 6% ต่อเล่ม','6% commission per book')}
                 {!c.active && <span style={{ color:'#dc2626', fontWeight:700, marginLeft:8 }}>({tRaw('ปิดใช้งาน','inactive')})</span>}
               </div>
             </div>
