@@ -25,4 +25,4 @@ SITE_URL, ADMIN_EMAIL (only if it is set in Vercel)
 
 ## Keep in step
 A new rewrite in vercel.json also needs adding to `route()` in worker.js,
-and a new file in api/ needs importing there.
+and a new file in api/ needs adding to `handlers` there.

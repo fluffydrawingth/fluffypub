@@ -1,30 +1,33 @@
 // Cloudflare entry point. Lets the Vercel-style handlers in api/ answer
 // Cloudflare requests unchanged. Vercel never loads this file.
-import analytics from '../api/analytics.js';
-import artists from '../api/artists.js';
-import auth from '../api/auth.js';
-import categories from '../api/categories.js';
-import community from '../api/community.js';
-import orders from '../api/orders.js';
-import pages from '../api/pages.js';
-import products from '../api/products.js';
-import promptpay from '../api/promptpay.js';
-import theme from '../api/theme.js';
-import upload from '../api/upload.js';
-import users from '../api/users.js';
-
-const handlers = { analytics, artists, auth, categories, community, orders, pages, products, promptpay, theme, upload, users };
+// Each file is loaded on its first request, not at startup. api/_lib.js needs
+// the Supabase keys as soon as it loads, and Cloudflare would reject a first
+// deployment made before those keys have been entered.
+const handlers = {
+  analytics: () => import('../api/analytics.js'),
+  artists: () => import('../api/artists.js'),
+  auth: () => import('../api/auth.js'),
+  categories: () => import('../api/categories.js'),
+  community: () => import('../api/community.js'),
+  orders: () => import('../api/orders.js'),
+  pages: () => import('../api/pages.js'),
+  products: () => import('../api/products.js'),
+  promptpay: () => import('../api/promptpay.js'),
+  theme: () => import('../api/theme.js'),
+  upload: () => import('../api/upload.js'),
+  users: () => import('../api/users.js'),
+};
 
 // Mirrors the rewrites in vercel.json. Keep the two in step.
 function route(url, query) {
-  if (url.pathname === '/robots.txt') { query.type = 'robots'; return pages; }
-  if (url.pathname === '/sitemap.xml') { query.type = 'sitemap'; return pages; }
-  if (url.pathname === '/api/color-lab') return pages;
+  if (url.pathname === '/robots.txt') { query.type = 'robots'; return handlers.pages; }
+  if (url.pathname === '/sitemap.xml') { query.type = 'sitemap'; return handlers.pages; }
+  if (url.pathname === '/api/color-lab') return handlers.pages;
   const name = url.pathname.slice('/api/'.length);
   return Object.hasOwn(handlers, name) ? handlers[name] : null;
 }
 
-async function run(handler, request, url, query) {
+async function run(load, request, url, query) {
   let body = {};
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     const text = await request.text();
@@ -43,6 +46,7 @@ async function run(handler, request, url, query) {
   };
 
   try {
+    const { default: handler } = await load();
     await handler({ method: request.method, query, body, headers: Object.fromEntries(request.headers), url: url.pathname + url.search }, res);
   } catch (e) {
     console.error('Handler crashed:', e.stack || e.message);
