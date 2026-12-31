@@ -26,3 +26,6 @@ SITE_URL, ADMIN_EMAIL (only if it is set in Vercel)
 ## Keep in step
 A new rewrite in vercel.json also needs adding to `route()` in worker.js,
 and a new file in api/ needs adding to `handlers` there.
+
+If a build fails with "The version of Vite used in the project cannot be automatically
+configured", Cloudflare built `main`: check the branch and the deploy command.
