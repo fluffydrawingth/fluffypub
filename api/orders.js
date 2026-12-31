@@ -218,7 +218,7 @@ async function tplPaymentConfirmed(order) {
       ${orderSummaryHtml(order)}
       ${isDigitalOnly ? `<div style="background:#eff6ff;border-radius:12px;padding:12px 16px;margin-top:16px;border:1.5px solid #93c5fd;font-size:13px;color:#1e40af">⬇️ Your digital files are ready on your order page.</div>` : ''}
       <a href="${link}" style="display:inline-block;margin-top:16px;background:#059669;color:white;text-decoration:none;padding:10px 20px;border-radius:20px;font-weight:700;font-size:13px">${isDigitalOnly ? '⬇️ View Order →' : '📦 Track Order →'}</a>
-      ${!isDigitalOnly ? '<p style="margin:16px 0 0;font-size:12px;color:#9ca3af">Your order will be shipped within 1-3 business days. 🌸</p>' : ''}
+      ${!isDigitalOnly ? '<p style="margin:16px 0 0;font-size:12px;color:#9ca3af">We will ship your order within 3 business days. 🌸</p>' : ''}
       <p style="margin:20px 0 0;font-size:12px;color:#9ca3af">Questions? Reply to this email and we'll be happy to help. 💕</p>
     `);
   }
@@ -240,7 +240,7 @@ async function tplPaymentConfirmed(order) {
     ${orderSummaryHtml(order)}
     ${digitalNote}
     <a href="${link}" style="display:inline-block;margin-top:16px;background:#059669;color:white;text-decoration:none;padding:10px 20px;border-radius:20px;font-weight:700;font-size:13px">${isDigitalOnly ? '⬇️ ดูคำสั่งซื้อ / View Order →' : '📦 ติดตามคำสั่งซื้อ / Track Order →'}</a>
-    ${!isDigitalOnly ? '<p style="margin:16px 0 0;font-size:12px;color:#9ca3af">ทีมงานจะดำเนินการจัดส่งภายใน 1-3 วันทำการ 🌸</p>' : ''}
+    ${!isDigitalOnly ? '<p style="margin:16px 0 0;font-size:12px;color:#9ca3af">ทีมงานจะจัดส่งภายใน 3 วันทำการ 🌸</p>' : ''}
   `);
 }
 
@@ -276,7 +276,7 @@ async function tplTrackingAdded(order) {
       <strong>คำสั่งซื้อ / Order #${ref}</strong>
     </div>
     <a href="${orderLink(order)}" style="display:inline-block;background:#2563eb;color:white;text-decoration:none;padding:10px 20px;border-radius:20px;font-weight:700;font-size:13px">📦 ติดตามพัสดุ / Track Package →</a>
-    <p style="margin:16px 0 0;font-size:12px;color:#9ca3af">กรุณารอรับพัสดุภายใน 3-7 วันทำการ 🌸</p>
+    <p style="margin:16px 0 0;font-size:12px;color:#9ca3af">โดยปกติพัสดุจะถึงภายใน 2-5 วันทำการหลังจัดส่ง 🌸</p>
   `);
 }
 

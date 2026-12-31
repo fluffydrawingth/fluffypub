@@ -414,7 +414,7 @@ export default function CheckoutPage() {
                 </div>
               ))}
               <div style={{ marginTop: 16, padding: '11px 14px', background: p + '10', borderRadius: 12, fontSize: 12, color: theme.textColor }}>
-                {hasPhysical ? tRaw('📦 จัดส่งภายใน 2-5 วันหลังยืนยัน', '📦 Ships within 2-5 days after payment.')
+                {hasPhysical ? tRaw('📦 จัดส่งภายใน 3 วันทำการหลังยืนยันการชำระเงิน', '📦 Ships within 3 business days after we confirm payment.')
                   : tRaw('⬇️ ลิงค์ดาวน์โหลดส่งทางอีเมลหลังยืนยัน', '⬇️ Download link emailed after payment confirmed.')}
               </div>
               <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column' as const, gap: 8 }}>
