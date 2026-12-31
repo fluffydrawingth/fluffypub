@@ -1,5 +1,13 @@
 // /api/auth?action=login|register|logout|me|confirm
+const { createClient } = require('@supabase/supabase-js');
 const { supabase, json, requireAuth, getThemeBranding } = require('./_lib');
+
+// Signing in, signing up and confirming an email leave that person's session on
+// the client that did it, and its later queries then run as that person. Use a
+// throwaway client for those so the shared one in _lib keeps its server rights.
+const sessionClient = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
 
 module.exports = async function handler(req, res) {
   const action = req.query.action;
@@ -15,7 +23,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'GET' && action === 'confirm') {
     const { token_hash, type } = req.query;
     if (!token_hash || type !== 'email') return res.redirect(302, '/#/login?error=invalid');
-    const { error } = await supabase.auth.verifyOtp({ token_hash, type: 'email' });
+    const { error } = await sessionClient().auth.verifyOtp({ token_hash, type: 'email' });
     if (error) return res.redirect(302, '/#/login?error=confirmation_failed');
     return res.redirect(302, '/#/login?confirmed=1');
   }
@@ -23,7 +31,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'POST' && action === 'login') {
     const { email, password } = req.body || {};
     if (!email || !password) return json(res, 400, { error: 'Email and password required.' });
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await sessionClient().auth.signInWithPassword({ email, password });
     if (error) return json(res, 401, { error: 'Invalid email or password.' });
     if (!data.user.email_confirmed_at) return json(res, 403, { error: 'Please verify your email first. Check your inbox for a confirmation link.' });
     const { data: profile } = await supabase.from('profiles').select('id,email,name,role,bio,artist_slug,artist_id,affiliate_enabled,favorites').eq('id', data.user.id).single();
@@ -39,7 +47,7 @@ module.exports = async function handler(req, res) {
     // Artist promotion happens ONLY via the admin approval endpoint.
     const role = 'customer';
     const redirectUrl = `${process.env.SITE_URL || 'https://fluffypub.com'}/api/auth?action=confirm`;
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name, role }, emailRedirectTo: redirectUrl } });
+    const { data, error } = await sessionClient().auth.signUp({ email, password, options: { data: { name, role }, emailRedirectTo: redirectUrl } });
     if (error) {
       if (error.message.includes('already registered')) return json(res, 409, { error: 'Email already registered.' });
       return json(res, 400, { error: error.message });
@@ -107,7 +115,6 @@ module.exports = async function handler(req, res) {
     if (!password || password.length < 6) return json(res, 400, { error: 'Password must be at least 6 characters.' });
     if (!access_token) return json(res, 401, { error: 'Reset link missing. Please request a new one.' });
     // Establish a session using the recovery tokens from the email link
-    const { createClient } = require('@supabase/supabase-js');
     const anonClient = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
     const { error: sessionError } = await anonClient.auth.setSession({ access_token, refresh_token: refresh_token || '' });
     if (sessionError) return json(res, 401, { error: 'Reset link has expired. Please request a new one.' });
