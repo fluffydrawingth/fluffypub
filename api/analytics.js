@@ -1,10 +1,13 @@
-const { supabase, requireAuth, json } = require('./_lib');
+const { supabase, requireOrderAccess, forStaff, json } = require('./_lib');
 
 module.exports = async function handler(req, res) {
-  const user = await requireAuth(req, res, ['admin']);
+  const user = await requireOrderAccess(req, res);
   if (!user) return;
 
   const { month, year, export: exportCsv, export_sales: exportSales } = req.query;
+
+  // Downloading customer and sales lists is for the owner only.
+  if (user.role !== 'admin' && (exportCsv || exportSales)) return json(res, 403, { error: 'Forbidden' });
 
   // Fetch ALL orders with full data for export or filtering
   const { data: allOrders } = await supabase
@@ -147,7 +150,7 @@ module.exports = async function handler(req, res) {
       delivered:       monthOrders.filter(o => o.status === 'delivered').length,
       cancelled:       monthOrders.filter(o => o.status === 'cancelled').length,
     },
-    recentOrders: monthOrders.slice(0, 8),
+    recentOrders: user.role === 'admin' ? monthOrders.slice(0, 8) : monthOrders.slice(0, 8).map(forStaff),
     productSales,
   });
 };

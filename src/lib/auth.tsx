@@ -13,6 +13,7 @@ export interface AuthUser {
   artistId?: string | null;
   affiliate_enabled?: boolean;
   favorites?: string[];
+  order_staff?: boolean;
 }
 
 interface AuthCtx {

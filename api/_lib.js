@@ -13,6 +13,14 @@ function getToken(req) {
   return auth.startsWith('Bearer ') ? auth.slice(7) : null;
 }
 
+// Order staff help with packing and shipping: they can view the dashboard and
+// orders and move paid orders along, nothing else. Their account stays a normal
+// one; they are listed by email in ORDER_STAFF_EMAILS (comma separated).
+function isOrderStaff(authUser) {
+  if (!authUser?.email || !authUser.email_confirmed_at) return false;
+  return String(process.env.ORDER_STAFF_EMAILS || '').toLowerCase().split(/[,;\s]+/).includes(authUser.email.toLowerCase());
+}
+
 async function getUser(req) {
   const token = getToken(req);
   if (!token) return null;
@@ -41,6 +49,7 @@ async function getUser(req) {
 
     if (profile) {
       if (profile.affiliate_enabled === undefined) profile.affiliate_enabled = false;
+      profile.order_staff = isOrderStaff(authUser);
       return profile;
     }
 
@@ -107,6 +116,22 @@ async function requireAuth(req, res, roles) {
   return user;
 }
 
+// The shop owner, or order staff.
+async function requireOrderAccess(req, res) {
+  const user = await requireAuth(req, res);
+  if (!user) return null;
+  if (user.role !== 'admin' && !user.order_staff) { json(res, 403, { error: 'Forbidden' }); return null; }
+  return user;
+}
+
+// What order staff receive: no private order link and no download files.
+function forStaff(order) {
+  if (!order) return order;
+  const { access_token, ...rest } = order;
+  if (Array.isArray(rest.items)) rest.items = rest.items.map(({ digital_download_url, r2_key, ...item }) => item);
+  return rest;
+}
+
 async function getThemeBranding() {
   try {
     const { data } = await supabase.from('theme').select('config').eq('id', 1).single();
@@ -122,4 +147,4 @@ async function getThemeBranding() {
   }
 }
 
-module.exports = { supabase, getToken, getUser, json, jsonPublic, requireAuth, getThemeBranding };
+module.exports = { supabase, getToken, getUser, json, jsonPublic, requireAuth, requireOrderAccess, isOrderStaff, forStaff, getThemeBranding };

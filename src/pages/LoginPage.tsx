@@ -33,7 +33,7 @@ export default function LoginPage() {
   // Redirect if already logged in
   useEffect(() => {
     if (!loading && user) {
-      navigate(user.role === 'admin' ? '/admin' : user.role === 'artist' ? '/artist-dashboard' : '/account');
+      navigate(user.role === 'admin' || user.order_staff ? '/admin' : user.role === 'artist' ? '/artist-dashboard' : '/account');
     }
   }, [user, loading]);
 

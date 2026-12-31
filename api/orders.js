@@ -1,5 +1,5 @@
 // /api/orders
-const { supabase, requireAuth, getUser, json, getThemeBranding } = require('./_lib');
+const { supabase, requireAuth, getUser, json, getThemeBranding, requireOrderAccess, forStaff } = require('./_lib');
 const { priceOrder } = require('./_pricing');
 const { withSections } = require('./_sections');
 const crypto = require('crypto');
@@ -517,7 +517,7 @@ module.exports = async function handler(req, res) {
   // GET what is waiting for the admin: slips to check, new unpaid orders (since
   // the admin last looked), and pending artist and creator requests.
   if (req.method === 'GET' && action === 'notifications') {
-    const user = await requireAuth(req, res, ['admin']);
+    const user = await requireOrderAccess(req, res);
     if (!user) return;
     const since = new Date(String(req.query.since || ''));
     const cutoff = isNaN(since.getTime()) ? new Date(Date.now() - 7 * 86400000) : since;
@@ -534,17 +534,17 @@ module.exports = async function handler(req, res) {
     return json(res, 200, {
       slips: slips.data || [],
       newOrders: (unpaid.data || []).filter(o => new Date(o.created_at) > cutoff),
-      artistRequests: artists.data || [],
-      creatorRequests: creators.data || [],
+      artistRequests: user.role === 'admin' ? artists.data || [] : [],
+      creatorRequests: user.role === 'admin' ? creators.data || [] : [],
     });
   }
 
   if (req.method === 'GET' && !action) {
-    const user = await requireAuth(req, res, ['admin']);
+    const user = await requireOrderAccess(req, res);
     if (!user) return;
     const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
     if (error) return json(res, 500, { error: error.message });
-    return json(res, 200, data);
+    return json(res, 200, user.role === 'admin' ? data : data.map(forStaff));
   }
 
   // POST create order
@@ -839,14 +839,20 @@ module.exports = async function handler(req, res) {
     return json(res, 200, data);
   }
 
-  // PUT update status/tracking (admin)
+  // PUT update status/tracking (admin, or order staff on paid orders)
   if (req.method === 'PUT' && id) {
-    const user = await requireAuth(req, res, ['admin']);
+    const user = await requireOrderAccess(req, res);
     if (!user) return;
     const { status, tracking_number, shipping_provider } = req.body || {};
 
     // Fetch current order to detect tracking change
     const { data: before } = await supabase.from('orders').select('*').eq('id', id).single();
+
+    // Staff work on orders that are already paid; payment and cancelling stay with the owner.
+    if (user.role !== 'admin') {
+      const allowed = before && before.payment_status === 'paid' && before.status !== 'cancelled' && (!status || ['paid', 'packing', 'shipped', 'delivered'].includes(status));
+      if (!allowed) return json(res, 403, { error: 'Only the shop owner can do this. You can update orders that are already paid.' });
+    }
 
     // Only "Mark as Paid" records a payment (stock, download links, email), so an
     // unpaid order cannot jump straight to a later stage.
@@ -895,7 +901,7 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    return json(res, 200, data);
+    return json(res, 200, user.role === 'admin' ? data : forStaff(data));
   }
 
   // POST cancel order (customer — only if pending_payment and no slip uploaded)
@@ -948,7 +954,7 @@ module.exports = async function handler(req, res) {
 
   // GET email logs for an order (admin)
   if (req.method === 'GET' && action === 'email-logs' && id) {
-    const user = await requireAuth(req, res, ['admin']);
+    const user = await requireOrderAccess(req, res);
     if (!user) return;
     try {
       const { data, error } = await supabase

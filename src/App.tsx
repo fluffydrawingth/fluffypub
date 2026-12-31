@@ -51,7 +51,7 @@ const MAX_VERIFY_TRIES = 3;
 function isAllowed(user: any, roles: string[], requireAffiliate?: boolean): boolean {
   if (!user) return false;
   if (requireAffiliate) return !!user.affiliate_enabled;
-  return roles.includes(user.role);
+  return roles.includes(user.role) || (roles.includes('staff') && !!user.order_staff);
 }
 
 function ProtectedRoute({ roles = [], requireAffiliate, children }: { roles?: string[]; requireAffiliate?: boolean; children: React.ReactNode }) {
@@ -168,7 +168,7 @@ function AppContent() {
       case '/login': return <LoginPage />;
       case '/account': return <ProtectedRoute roles={['customer','artist','admin']}><AccountPage /></ProtectedRoute>;
       case '/artist-dashboard': return <ProtectedRoute roles={['artist']}><ArtistDashboardPage /></ProtectedRoute>;
-      case '/admin': return <ProtectedRoute roles={['admin']}><AdminPage /></ProtectedRoute>;
+      case '/admin': return <ProtectedRoute roles={['admin','staff']}><AdminPage /></ProtectedRoute>;
       default: return (
         <div style={{textAlign:'center',padding:'80px 24px',fontFamily:theme.fontFamily}}>
           <div style={{fontSize:56}}>🔍</div>

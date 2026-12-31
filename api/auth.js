@@ -1,6 +1,6 @@
 // /api/auth?action=login|register|logout|me|confirm
 const { createClient } = require('@supabase/supabase-js');
-const { supabase, json, requireAuth, getThemeBranding } = require('./_lib');
+const { supabase, json, requireAuth, getThemeBranding, isOrderStaff } = require('./_lib');
 
 // Signing in, signing up and confirming an email leave that person's session on
 // the client that did it, and its later queries then run as that person. Use a
@@ -35,7 +35,7 @@ module.exports = async function handler(req, res) {
     if (error) return json(res, 401, { error: 'Invalid email or password.' });
     if (!data.user.email_confirmed_at) return json(res, 403, { error: 'Please verify your email first. Check your inbox for a confirmation link.' });
     const { data: profile } = await supabase.from('profiles').select('id,email,name,role,bio,artist_slug,artist_id,affiliate_enabled,favorites').eq('id', data.user.id).single();
-    return json(res, 200, { success: true, token: data.session.access_token, user: { id: data.user.id, email: data.user.email, name: profile?.name || '', role: profile?.role || 'customer', artistId: profile?.artist_id || null, affiliate_enabled: !!profile?.affiliate_enabled } });
+    return json(res, 200, { success: true, token: data.session.access_token, user: { order_staff: isOrderStaff(data.user), id: data.user.id, email: data.user.email, name: profile?.name || '', role: profile?.role || 'customer', artistId: profile?.artist_id || null, affiliate_enabled: !!profile?.affiliate_enabled } });
   }
 
   if (req.method === 'POST' && action === 'register') {

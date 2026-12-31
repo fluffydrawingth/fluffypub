@@ -31,18 +31,21 @@ export default function AdminPage() {
   const { user, logout } = useAuth();
   const [tab, setTab] = useState<Tab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Order staff see only the dashboard and orders; the server enforces the same.
+  const isOwner = !!user && user.role === 'admin' && user.email === ADMIN_EMAIL;
+  const isStaff = !isOwner && !!user?.order_staff;
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   useEffect(()=>{
     if (!user) { navigate('/login'); return; }
-    if (user.role !== 'admin' || user.email !== ADMIN_EMAIL) navigate('/');
+    if (!isOwner && !isStaff) navigate('/');
   }, [user]);
 
-  const notes = useAdminNotifications(!!user && user.role === 'admin' && user.email === ADMIN_EMAIL, tab);
+  const notes = useAdminNotifications(isOwner || isStaff, tab);
   // Bumped to reload the Orders list when it is opened again from a notification.
   const [ordersKey, setOrdersKey] = useState(0);
 
-  if (!user || user.role !== 'admin' || user.email !== ADMIN_EMAIL) return null;
+  if (!isOwner && !isStaff) return null;
 
   const TAB_LABELS: Record<Tab, string> = {
     dashboard:'Dashboard', products:'Products', orders:'Orders', artists:'Artists', 'artist-requests':'Artist Requests', payouts:'Artist Payouts',
@@ -69,8 +72,9 @@ export default function AdminPage() {
       </div>
       <nav style={{ flex:1, padding:'0 12px', overflowY:'auto' }}>
         <NavItem icon="📊" label="Dashboard"    active={tab==='dashboard'}  onClick={()=>selectTab('dashboard')} />
-        <NavItem icon="📚" label="Products"     active={tab==='products'}   onClick={()=>selectTab('products')} />
+        {isOwner && <NavItem icon="📚" label="Products"     active={tab==='products'}   onClick={()=>selectTab('products')} />}
         <NavItem icon="📦" label="Orders"       active={tab==='orders'}     onClick={()=>selectTab('orders')} badge={notes.count('orders')} />
+        {isOwner && <>
         <NavItem icon="🎨" label="Artists"      active={tab==='artists'}    onClick={()=>selectTab('artists')} />
         <NavItem icon="🙋" label="Artist Requests" active={tab==='artist-requests'} onClick={()=>selectTab('artist-requests')} badge={notes.count('artist-requests')} />
         <NavItem icon="💸" label="Artist Payouts"  active={tab==='payouts'}          onClick={()=>selectTab('payouts')} />
@@ -85,6 +89,7 @@ export default function AdminPage() {
         <NavItem icon="✨" label="Theme & CMS"    active={tab==='theme'}           onClick={()=>selectTab('theme')} />
         <NavItem icon="🌐" label="Language CMS" active={tab==='lang'}       onClick={()=>selectTab('lang')} />
         <NavItem icon="🎨" label="Color Lab" active={tab==='color-lab'}     onClick={()=>selectTab('color-lab')} />
+        </>}
       </nav>
       <div style={{ padding:'16px 12px', borderTop:'1px solid #f3f4f6' }}>
         <button onClick={()=>navigate('/')} style={{ width:'100%', padding:'9px', borderRadius:10, border:'1px solid #e5e7eb', color:'#6b7280', cursor:'pointer', background:'transparent', fontSize:13, fontWeight:600, marginBottom:8, fontFamily:'inherit' }}>← View Store</button>
@@ -128,9 +133,9 @@ export default function AdminPage() {
           {notes.notices.length>0&&<button onClick={()=>selectTab('dashboard')} style={{marginLeft:'auto',background:'#fee2e2',border:'none',cursor:'pointer',borderRadius:14,padding:'4px 10px',fontSize:13,fontWeight:800,color:'#b91c1c',fontFamily:'inherit'}}>🔔 {notes.notices.length}</button>}
         </div>
 
-        {tab==='dashboard'  && <><NotificationsCard notices={notes.notices} failed={notes.failed} onOpen={selectTab} /><DashboardTab /></>}
+        {tab==='dashboard'  && <><NotificationsCard notices={notes.notices} failed={notes.failed} onOpen={selectTab} /><DashboardTab staff={isStaff} /></>}
         {tab==='products'   && <ProductsTab />}
-        {tab==='orders'     && <OrdersTab key={ordersKey} />}
+        {tab==='orders'     && <OrdersTab key={ordersKey} staff={isStaff} />}
         {tab==='artists'    && <ArtistsTab />}
         {tab==='artist-requests' && <ArtistRequestsTab />}
         {tab==='payouts'         && <ArtistPayoutsTab />}
@@ -171,7 +176,7 @@ function fmtOrderTotal(o: any): string {
 }
 
 // ── Dashboard ──────────────────────────────────────────────────────────────
-function DashboardTab() {
+function DashboardTab({ staff }: { staff?: boolean }) {
   const now = new Date();
   const [selMonth, setSelMonth] = useState(now.getMonth() + 1);
   const [selYear,  setSelYear]  = useState(now.getFullYear());
@@ -253,10 +258,10 @@ function DashboardTab() {
             style={{padding:'8px 12px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,outline:'none',fontFamily:'inherit',background:'white',cursor:'pointer'}}>
             {years.map(y=><option key={y} value={y}>{y}</option>)}
           </select>
-          <button onClick={exportCsv} disabled={exporting||!stats}
+          {!staff && <button onClick={exportCsv} disabled={exporting||!stats}
             style={{padding:'8px 16px',borderRadius:10,background:exporting?'#e5e7eb':P,color:exporting?'#9ca3af':'white',border:'none',cursor:exporting?'not-allowed':'pointer',fontSize:13,fontWeight:700,fontFamily:'inherit',display:'flex',alignItems:'center',gap:6}}>
             {exporting?'⏳':'📥'} {exporting?'Exporting...':'Export CSV'}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -320,10 +325,10 @@ function DashboardTab() {
           <h3 style={{fontSize:15,fontWeight:800,color:'#111827',margin:0}}>
             📦 Product Sales Summary — {['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][selMonth]} {selYear}
           </h3>
-          <button onClick={exportSalesCsv} disabled={!stats}
+          {!staff && <button onClick={exportSalesCsv} disabled={!stats}
             style={{padding:'7px 14px',borderRadius:10,background:P,color:'white',border:'none',cursor:'pointer',fontSize:12,fontWeight:700,fontFamily:'inherit',display:'flex',alignItems:'center',gap:5}}>
             📥 Export Sales CSV
-          </button>
+          </button>}
         </div>
         <p style={{fontSize:11,color:'#9ca3af',margin:'0 0 14px'}}>Counts orders with status: paid, preparing, shipped, delivered only.</p>
         {!stats ? (
@@ -945,7 +950,7 @@ function ProductsTab() {
 }
 
 // ── Orders ─────────────────────────────────────────────────────────────────
-function OrdersTab() {
+function OrdersTab({ staff }: { staff?: boolean }) {
   const [orders, setOrders] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
   const [tracking, setTracking] = useState('');
@@ -1147,6 +1152,7 @@ function OrdersTab() {
     const shippingTHB = o.shipping_thb || 0;
 
     // Build item rows from snapshot fields — same data as admin order detail
+    const esc = (v:any) => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
     const itemRows = (o.items||[]).map((i:any) => {
       const optionType: string = i.optionType || (i.type==='digital' ? 'digital' : 'physical');
       const optionName: string = i.optionName || i.variant?.name || '';
@@ -1155,9 +1161,9 @@ function OrdersTab() {
       const lineTotal: number = i.lineTotalTHB || (unitPrice * qty);
       return `
         <div class="item">
-          <div class="item-title">${i.title}</div>
-          ${optionName ? `<div class="item-variant">📌 ${optionName}</div>` : ''}
-          <div class="item-meta">${optionType === 'digital' ? '⬇️ Digital' : '📦 Physical'} · Qty: ${qty}</div>
+          <div class="item-title">${esc(i.title)}</div>
+          ${optionName ? `<div class="item-variant">📌 ${esc(optionName)}</div>` : ''}
+          <div class="item-meta">${optionType === 'digital' ? '⬇️ Digital' : '📦 Physical'} · Qty: ${esc(qty)}</div>
           <div class="item-price">
             ฿${lineTotal.toLocaleString('th-TH')}
             ${qty > 1 ? `<span class="unit-price">฿${unitPrice.toLocaleString('th-TH')} × ${qty}</span>` : ''}
@@ -1197,9 +1203,9 @@ function OrdersTab() {
       <hr>
       <div class="section-title">Ship To</div>
       <div class="ship-to">
-        <strong>${o.customer_name}</strong><br>
-        ${addr ? addr + '<br>' : ''}
-        ${o.customer_phone || ''}
+        <strong>${esc(o.customer_name)}</strong><br>
+        ${addr ? esc(addr) + '<br>' : ''}
+        ${esc(o.customer_phone)}
       </div>
       <hr>
       <div class="section-title">Items</div>
@@ -1239,7 +1245,7 @@ function OrdersTab() {
       {(()=>{
         const now = Date.now();
         const eligible = orders.filter(o => o.status==='pending_payment' && !o.slip_url && (now - new Date(o.created_at).getTime()) > 48*60*60*1000);
-        if (!eligible.length) return null;
+        if (staff || !eligible.length) return null;
         return (
           <div style={{background:'#fef3c7',border:'1.5px solid #fcd34d',borderRadius:14,padding:'12px 16px',marginBottom:16,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap' as const}}>
             <span style={{fontSize:13,color:'#92400e',fontWeight:700}}>⏰ {eligible.length} order(s) pending 48h+ without slip</span>
@@ -1293,7 +1299,7 @@ function OrdersTab() {
                   <td style={{padding:'11px 12px'}}><Badge color={c} bg={bg} text={STATUS_TEXT[o.status]||o.status}/></td>
                   <td style={{padding:'11px 12px'}}>
                     {o.payment_reminder_sent_at&&<span style={{fontSize:10,background:'#fef3c7',color:'#92400e',borderRadius:6,padding:'2px 6px',fontWeight:600,whiteSpace:'nowrap' as const}}>reminded</span>}
-                    <button onClick={e=>{e.stopPropagation();deleteOrder(o.id);}} disabled={deleting} style={{background:'none',border:'none',cursor:'pointer',color:'#fca5a5',fontSize:14,padding:4}}>🗑</button>
+                    {!staff && <button onClick={e=>{e.stopPropagation();deleteOrder(o.id);}} disabled={deleting} style={{background:'none',border:'none',cursor:'pointer',color:'#fca5a5',fontSize:14,padding:4}}>🗑</button>}
                   </td>
                 </tr>
               );
@@ -1413,7 +1419,7 @@ function OrdersTab() {
             </div>
 
             {/* Digital Download Management — shown for paid orders with digital items */}
-            {selected.payment_status === 'paid' && (selected.items||[]).some((i:any)=>(i.optionType||i.type)==='digital') && (
+            {!staff && selected.payment_status === 'paid' && (selected.items||[]).some((i:any)=>(i.optionType||i.type)==='digital') && (
               <div style={{marginBottom:12,borderTop:'1px solid #f3f4f6',paddingTop:12}}>
                 <div style={{fontSize:11,fontWeight:700,color:'#9ca3af',marginBottom:8,letterSpacing:0.5}}>⬇️ DIGITAL DOWNLOAD MANAGEMENT</div>
                 {(selected.items||[]).map((i:any,idx:number)=>{
@@ -1496,7 +1502,7 @@ function OrdersTab() {
             )}
 
             {/* Payment submitted — Approve / Reject */}
-            {selected.payment_status==='payment_submitted'&&(
+            {!staff && selected.payment_status==='payment_submitted'&&(
               <div style={{marginBottom:10}}>
                 <div style={{background:'#ede9fe',borderRadius:8,padding:'8px 12px',fontSize:12,color:'#5b21b6',fontWeight:700,marginBottom:8}}>🕐 Payment slip submitted — awaiting review</div>
                 <div style={{display:'flex',gap:8,marginBottom:rejectOpen?8:0}}>
@@ -1531,7 +1537,7 @@ function OrdersTab() {
             )}
 
             {/* Mark paid — for orders without slip submission flow */}
-            {selected.payment_status!=='paid'&&selected.payment_status!=='payment_submitted'&&(
+            {!staff && selected.payment_status!=='paid'&&selected.payment_status!=='payment_submitted'&&(
               <div style={{display:'flex',gap:8,marginBottom:10}}>
                 <button onClick={markPaid} disabled={marking} style={{flex:1,padding:'10px',background:marking?'#10b981aa':'#10b981',color:'white',border:'none',cursor:'pointer',borderRadius:10,fontSize:13,fontWeight:700,fontFamily:'inherit',boxShadow:'0 4px 12px #10b98144'}}>
                   {marking?'Processing...':'✅ Mark as Paid'}
@@ -1548,10 +1554,16 @@ function OrdersTab() {
               return null;
             })()}
 
+            {(()=>{
+              const digitalOnly = (selected.items||[]).length>0 && (selected.items||[]).every((i:any)=>(i.optionType||i.type)==='digital');
+              const why = !staff ? '' : selected.status==='cancelled' ? 'This order is cancelled.'
+                : selected.payment_status!=='paid' ? 'Waiting for the shop owner to confirm payment. Do not send it yet.'
+                : digitalOnly ? 'Digital order: nothing to pack or send.' : '';
+              return why ? <div style={{background:'#fef3c7',borderRadius:8,padding:'10px 12px',fontSize:12,color:'#92400e',fontWeight:700}}>{why}</div> : <>
             {/* Status update */}
             {(()=>{
               const isDigOnly = (selected.items||[]).length>0 && (selected.items||[]).every((i:any)=>(i.optionType||i.type)==='digital');
-              const opts = isDigOnly ? DIGITAL_ONLY_STATUS_OPTS : PHYSICAL_STATUS_OPTS;
+              const opts = staff ? ['paid','packing','shipped','delivered'] : isDigOnly ? DIGITAL_ONLY_STATUS_OPTS : PHYSICAL_STATUS_OPTS;
               return (
                 <div style={{marginBottom:8}}>
                   <label style={{display:'block',fontSize:11,fontWeight:700,color:'#374151',marginBottom:4}}>Update Status</label>
@@ -1578,9 +1590,11 @@ function OrdersTab() {
 
             {msg&&<div style={{marginBottom:8,fontSize:12,fontWeight:600,color:msg.startsWith('✓')?'#059669':'#dc2626'}}>{msg}</div>}
             <button onClick={save} disabled={saving} style={{width:'100%',padding:'10px',background:saving?P+'88':P,color:'white',border:'none',cursor:'pointer',borderRadius:10,fontSize:13,fontWeight:700,fontFamily:'inherit',boxShadow:`0 4px 12px ${P}44`}}>{saving?'Saving...':'Update Order'}</button>
+              </>;
+            })()}
 
             {/* Send custom message */}
-            <CustomEmailBox orderId={selected.id} customerEmail={selected.customer_email} onSent={()=>loadEmailLogs(selected.id)} />
+            {!staff && <CustomEmailBox orderId={selected.id} customerEmail={selected.customer_email} onSent={()=>loadEmailLogs(selected.id)} />}
 
             {/* Email history */}
             <div style={{marginTop:18,borderTop:'1px solid #f3f4f6',paddingTop:14}}>

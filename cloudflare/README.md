@@ -34,3 +34,10 @@ and a new file in api/ needs adding to `handlers` there.
 
 On Cloudflare all api files run in one program, so never sign a user in on the
 shared database client in api/_lib.js.
+
+## Order staff
+
+To let a helper pack and ship orders, they register on the site, confirm their
+email, and you add that email to the runtime variable `ORDER_STAFF_EMAILS`
+(separate several with commas). Remove it to take the access away. Staff see the
+dashboard and orders, and can change status and tracking on paid orders only.
