@@ -58,8 +58,10 @@ module.exports = async function handler(req, res) {
     if (isAdmin && !(await requireAuth(req, res, ['admin']))) return;
     const selectCols = isAdmin ? PRODUCT_SELECT : PUBLIC_SELECT;
     // Admin sees all active products regardless of status (draft, pending, published).
-    // Public sees only active+published.
-    let q = supabase.from('products').select(selectCols).eq('active', true).order('created_at', { ascending: false });
+    // Public sees only active+published. Deleting a product only sets active=false;
+    // artist payouts ask for those too, so old sales keep their royalty amounts.
+    let q = supabase.from('products').select(selectCols).order('created_at', { ascending: false });
+    if (!(isAdmin && req.query.include_deleted === '1')) q = q.eq('active', true);
     if (!isAdmin) q = q.eq('status', 'published');
     const { data, error } = await q;
     if (error) return json(res, 500, { error: error.message });

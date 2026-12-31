@@ -6164,8 +6164,9 @@ function ArtistPayoutsTab() {
       api.getArtistPayouts(selArtist),
     ]).then(([ords, prods, pays]: any[]) => {
       setOrders(Array.isArray(ords) ? ords : []);
-      // fetch products by artist_id via admin endpoint
-      fetch(`/api/products?admin=1`, { headers: { Authorization: `Bearer ${localStorage.getItem('fluffy_token')}` } })
+      // fetch products by artist_id via admin endpoint. Deleted ones are included:
+      // their past sales still have to be paid at their own royalty.
+      fetch(`/api/products?admin=1&include_deleted=1`, { headers: { Authorization: `Bearer ${localStorage.getItem('fluffy_token')}` } })
         .then(r => r.json()).then((allProds: any[]) => {
           setProducts(Array.isArray(allProds) ? allProds.filter((p: any) => p.artist_id === selArtist) : []);
         });
@@ -6415,7 +6416,7 @@ function ArtistPayoutsTab() {
                     }
                   }} style={{ width:'100%', padding:'7px 10px', borderRadius:8, border:'1.5px solid #e5e7eb', fontSize:13, outline:'none' }}>
                     <option value="">Select product…</option>
-                    {products.map((p:any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {products.filter((p:any) => p.active !== false || p.id === extProd).map((p:any) => <option key={p.id} value={p.id}>{p.title}</option>)}
                   </select>
                 </div>
                 <div>
@@ -6457,7 +6458,7 @@ function ArtistPayoutsTab() {
                     id: editExtIdx !== null ? externalSales[editExtIdx].id : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
                     channel: extCh,
                     product_id: extProd,
-                    product_name: prod?.name || extProd,
+                    product_name: prod?.title || extProd,
                     qty: Number(extQty) || 0,
                     gross_amount: extGross !== '' ? Number(extGross) : null,
                     net_amount: extNet !== '' ? Number(extNet) : null,
