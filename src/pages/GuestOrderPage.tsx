@@ -3,6 +3,7 @@ import { useTheme } from '../lib/theme';
 import { useRouter } from '../lib/router';
 import { useLang } from '../lib/lang';
 import { api } from '../lib/api';
+import OrderSupport from '../components/OrderSupport';
 
 const STATUS_COLORS: Record<string, string> = {
   pending_payment: '#fef3c7', payment_submitted: '#ede9fe', paid: '#d1fae5', packing: '#dbeafe',
@@ -411,6 +412,8 @@ export default function GuestOrderPage({ token }: { token: string }) {
             })}
           </div>
         )}
+
+        <OrderSupport orderRef={ref.slice(1)} />
 
         {/* Footer links */}
         <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>

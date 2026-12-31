@@ -4,6 +4,7 @@ import { useCart } from '../lib/cart';
 import { useRouter } from '../lib/router';
 import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/lang';
+import OrderSupport from '../components/OrderSupport';
 import { api } from '../lib/api';
 import { getActiveRef, clearRef } from '../lib/ref';
 
@@ -320,6 +321,7 @@ export default function CheckoutPage() {
                 </div>
               </div>
             </div>
+            <OrderSupport orderRef={ref} />
           </div>
         </div>
       );
@@ -424,6 +426,7 @@ export default function CheckoutPage() {
               </div>
             </div>
           </div>
+          <OrderSupport orderRef={ref} />
         </div>
       </div>
     );

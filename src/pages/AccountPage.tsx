@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import ProductCard from '../components/ProductCard';
 import { useFavorites } from '../lib/favorites';
 import { useLang } from '../lib/lang';
+import OrderSupport from '../components/OrderSupport';
 import { isImageUrl, AVATAR_EMOJIS } from '../lib/avatar';
 
 type Tab = 'orders' | 'favorites' | 'saved' | 'profile';
@@ -432,6 +433,7 @@ function OrdersTab({p,theme}:any) {
           })}
         </div>
       )}
+      <OrderSupport orderRef={selected.id.slice(-8).toUpperCase()} />
     </div>
   );
 
