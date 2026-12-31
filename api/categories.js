@@ -1,4 +1,5 @@
 const { supabase, requireAuth, json } = require('./_lib');
+const { bookCategoryId } = require('./_sections');
 
 // Product types for the "Others" shop section (sticker, pin badge, postcard...).
 // They live in product_categories; "categories" below are the coloring themes.
@@ -28,12 +29,17 @@ async function productTypes(req, res) {
   }
 
   if (req.method === 'PUT' && id) {
-    const { data: type } = await supabase.from('product_categories').select('slug').eq('id', id).single();
+    const { data: type } = await supabase.from('product_categories').select('slug,name_en').eq('id', id).single();
     if (!type || type.slug === 'coloring-books') return json(res, 404, { error: 'Not found' });
     const { data, error } = await supabase.from('product_categories').update({ name_en, name_th, updated_at: new Date().toISOString() }).eq('id', id).select().single();
     if (error) return json(res, 400, { error: error.message });
-    // Products show the type name, so rename it on them too.
-    await supabase.from('products').update({ category: name_en, categories: [name_en] }).eq('product_category_id', id);
+    // Products show their type names, so rename this one on them too. A product
+    // may have other types as well: those stay.
+    const { data: items } = await supabase.from('products').select('id,category,categories').neq('product_category_id', await bookCategoryId());
+    const renamed = n => (n === type.name_en ? name_en : n);
+    for (const item of (items || []).filter(p => (p.categories || []).includes(type.name_en))) {
+      await supabase.from('products').update({ category: renamed(item.category), categories: item.categories.map(renamed) }).eq('id', item.id);
+    }
     return json(res, 200, data);
   }
 

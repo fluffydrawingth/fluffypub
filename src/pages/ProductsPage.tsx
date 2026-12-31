@@ -5,7 +5,7 @@ import { useRouter } from '../lib/router';
 import ProductCard from '../components/ProductCard';
 import { useLang } from '../lib/lang';
 import { breadcrumbSchema, useSEO } from '../lib/seo';
-import { isOthers, isPhysicalProduct } from '../lib/shop';
+import { isOthers, isPhysicalProduct, productTypeIds } from '../lib/shop';
 
 export default function ProductsPage({ section = 'books' }: { section?: 'books' | 'others' }) {
   const others = section === 'others';
@@ -58,7 +58,7 @@ export default function ProductsPage({ section = 'books' }: { section?: 'books' 
   const searchTerm = search.trim().toLowerCase();
 
   let filtered = physicalOnly.filter(prod => {
-    if (others && typeId !== 'All' && prod.product_category_id !== typeId) return false;
+    if (others && typeId !== 'All' && !productTypeIds(prod).includes(typeId)) return false;
     if (!others && category !== 'All') {
       const prodCats: string[] = prod.categories && prod.categories.length ? prod.categories : (prod.category ? [prod.category] : []);
       if (!prodCats.includes(category)) return false;
@@ -146,7 +146,7 @@ export default function ProductsPage({ section = 'books' }: { section?: 'books' 
             {tRaw('ทั้งหมด','All')} ({physicalOnly.length})
           </button>
           {types.map(type => {
-            const count = physicalOnly.filter(prod => prod.product_category_id === type.id).length;
+            const count = physicalOnly.filter(prod => productTypeIds(prod).includes(type.id)).length;
             return count > 0 && (
               <button key={type.id} style={selStyle(typeId === type.id)} onClick={() => setTypeId(type.id)}>
                 {tRaw(type.name_th, type.name_en)} ({count})

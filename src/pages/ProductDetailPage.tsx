@@ -9,7 +9,7 @@ import { useLang } from '../lib/lang';
 import { useFavorites } from '../lib/favorites';
 import { useAuth } from '../lib/auth';
 import { absoluteUrl, breadcrumbSchema, cleanText, useSEO } from '../lib/seo';
-import { isOthers, isPhysicalProduct, SHIPPING_OTHERS_THB, FREE_SHIPPING_MIN_THB, variantStock } from '../lib/shop';
+import { categoryLabel, isOthers, isPhysicalProduct, SHIPPING_OTHERS_THB, FREE_SHIPPING_MIN_THB, variantStock } from '../lib/shop';
 
 export default function ProductDetailPage({ slug }: { slug: string }) {
   const { theme } = useTheme();
@@ -221,8 +221,8 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
                   {product.artistName||product.artist_name||product.artist}
                 </button>
               ) : null}
-              {(product.artistName||product.artist_name) && product.category && product.category !== 'Others' ? ' · ' : ''}
-              {product.category !== 'Others' && product.category}
+              {(product.artistName||product.artist_name) && categoryLabel(product) ? ' · ' : ''}
+              {categoryLabel(product)}
             </div>
             <h1 style={{fontSize:32,fontWeight:900,color:theme.textColor,margin:'0 0 12px',lineHeight:1.25}}>{title}</h1>
 

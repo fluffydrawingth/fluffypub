@@ -4,6 +4,7 @@ import { useTheme } from '../lib/theme';
 import { useRouter } from '../lib/router';
 import { useLang } from '../lib/lang';
 import ProductCard from '../components/ProductCard';
+import { isOthers, productTypeIds } from '../lib/shop';
 import { absoluteUrl, breadcrumbSchema, cleanText, useSEO } from '../lib/seo';
 
 export default function ArtistProfilePage({ slug }: { slug: string }) {
@@ -14,7 +15,9 @@ export default function ArtistProfilePage({ slug }: { slug: string }) {
   const [artist, setArtist] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [freeDownloads, setFreeDownloads] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'physical'|'digital'|'free'>('physical');
+  const [activeTab, setActiveTab] = useState<'books'|'others'|'digital'|'free'>('books');
+  const [types, setTypes] = useState<any[]>([]);
+  const [typeId, setTypeId] = useState('All');
   const [search, setSearch] = useState('');
   const p = theme.primaryColor;
 
@@ -46,6 +49,11 @@ export default function ArtistProfilePage({ slug }: { slug: string }) {
   });
 
   useEffect(() => {
+    api.getProductTypes().then((d: any) => { if (Array.isArray(d)) setTypes(d); }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setTypeId('All');
     // Try by slug directly, then fall back to searching the list
     api.getArtistBySlug(slug).then((a: any) => {
       if (a && !a.error) {
@@ -105,7 +113,16 @@ export default function ArtistProfilePage({ slug }: { slug: string }) {
   const term = search.trim().toLowerCase();
   const matchP = (pr: any) => !term || `${pr.title||''} ${pr.title_th||''} ${pr.title_en||''} ${pr.category||''}`.toLowerCase().includes(term);
   const matchF = (fd: any) => !term || `${fd.title_en||''} ${fd.title_th||''} ${fd.category||''}`.toLowerCase().includes(term);
-  const physicalShown = physicalSection.filter(matchP);
+  // Coloring books and other goods (stickers, pin badges...) have their own tabs
+  const books = physicalSection.filter(pr => !isOthers(pr));
+  const others = physicalSection.filter(isOthers);
+  const booksShown  = books.filter(matchP);
+  const othersShown = others.filter(pr => matchP(pr) && (typeId === 'All' || productTypeIds(pr).includes(typeId)));
+  const chip = (active: boolean) => ({
+    padding:'7px 16px', borderRadius:20, border:`1.5px solid ${active ? p : p + '30'}`,
+    background: active ? p : 'transparent', color: active ? 'white' : theme.textColor,
+    cursor:'pointer', fontSize:14, fontWeight:700, fontFamily:theme.fontFamily,
+  });
   const digitalShown  = showDigital.filter(matchP);
   const freeShown     = freeDownloads.filter(matchF);
 
@@ -161,13 +178,14 @@ export default function ArtistProfilePage({ slug }: { slug: string }) {
 
         {/* ── Tabs ── */}
         {totalCount > 0 && (() => {
-          const tabs: { key: 'physical'|'digital'|'free'; label: string; labelTh: string; icon: string; count: number; bg: string; color: string }[] = [
-            ...(physicalSection.length > 0 ? [{ key: 'physical' as const, label: 'Physical', labelTh: 'สินค้า', icon: '📦', count: physicalSection.length, bg: '#d1fae5', color: '#065f46' }] : []),
+          const tabs: { key: 'books'|'others'|'digital'|'free'; label: string; labelTh: string; icon: string; count: number; bg: string; color: string }[] = [
+            ...(books.length  > 0 ? [{ key: 'books'  as const, label: 'Coloring Books', labelTh: 'สมุดระบายสี', icon: '📚', count: books.length,  bg: '#d1fae5', color: '#065f46' }] : []),
+            ...(others.length > 0 ? [{ key: 'others' as const, label: 'Others',         labelTh: 'สินค้าอื่นๆ',  icon: '🎁', count: others.length, bg: '#fce7f3', color: '#9d174d' }] : []),
             ...(showDigital.length  > 0 ? [{ key: 'digital'  as const, label: 'Digital',  labelTh: 'ดิจิทัล', icon: '⬇️', count: showDigital.length,  bg: '#dbeafe', color: '#1d4ed8' }] : []),
             ...(freeDownloads.length> 0 ? [{ key: 'free'     as const, label: 'Free',     labelTh: 'ฟรี',     icon: '🎁', count: freeDownloads.length, bg: '#fef9c3', color: '#854d0e' }] : []),
           ];
           // Auto-select first available tab if current selection has no items
-          const validTab = tabs.find(t => t.key === activeTab) ? activeTab : (tabs[0]?.key || 'physical');
+          const validTab = tabs.find(t => t.key === activeTab) ? activeTab : (tabs[0]?.key || 'books');
           if (validTab !== activeTab) setActiveTab(validTab);
 
           return (
@@ -201,12 +219,33 @@ export default function ArtistProfilePage({ slug }: { slug: string }) {
               </div>
 
               {/* Tab content */}
-              {validTab === 'physical' && (
+              {validTab === 'books' && (
                 <div className="artist-grid">
-                  {physicalShown.map((pr:any, idx:number) => (
+                  {booksShown.map((pr:any, idx:number) => (
                     <ProductCard key={pr.id} product={{ ...pr, artistName: artist.name }} priority={idx === 0} />
                   ))}
                 </div>
+              )}
+
+              {validTab === 'others' && (
+                <>
+                  <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:16 }}>
+                    <button style={chip(typeId === 'All')} onClick={() => setTypeId('All')}>{tRaw('ทั้งหมด','All')} ({others.length})</button>
+                    {types.map(type => {
+                      const count = others.filter(pr => productTypeIds(pr).includes(type.id)).length;
+                      return count > 0 && (
+                        <button key={type.id} style={chip(typeId === type.id)} onClick={() => setTypeId(type.id)}>
+                          {tRaw(type.name_th, type.name_en)} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="artist-grid">
+                    {othersShown.map((pr:any, idx:number) => (
+                      <ProductCard key={pr.id} product={{ ...pr, artistName: artist.name }} priority={idx === 0} />
+                    ))}
+                  </div>
+                </>
               )}
 
               {validTab === 'digital' && (
@@ -248,7 +287,7 @@ export default function ArtistProfilePage({ slug }: { slug: string }) {
                 </div>
               )}
 
-              {term && ((validTab==='physical'&&physicalShown.length===0)||(validTab==='digital'&&digitalShown.length===0)||(validTab==='free'&&freeShown.length===0)) && (
+              {term && ((validTab==='books'&&booksShown.length===0)||(validTab==='others'&&othersShown.length===0)||(validTab==='digital'&&digitalShown.length===0)||(validTab==='free'&&freeShown.length===0)) && (
                 <div style={{ textAlign:'center', padding:'40px', color:'#9ca3af', fontSize:16 }}>{tRaw('ไม่พบผลงานที่ค้นหา','No items match your search.')}</div>
               )}
             </>

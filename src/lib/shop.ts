@@ -5,6 +5,14 @@ export const isPhysicalProduct = (p: any) =>
 
 export const isOthers = (p: any) => p?.shop_section === 'others';
 
+// An "others" item can have several product types.
+export const productTypeIds = (p: any): string[] =>
+  p?.product_type_ids?.length ? p.product_type_ids : p?.product_category_id ? [p.product_category_id] : [];
+export const categoryLabel = (p: any): string => {
+  const label = isOthers(p) && p?.categories?.length ? p.categories.join(', ') : p?.category;
+  return label && label !== 'Others' ? label : '';
+};
+
 // Same rule as api/_pricing.js: change them together.
 // Free shipping: two or more coloring books, or products worth 500 baht or more.
 // Otherwise one flat fee: the book fee, or the "others" fee if any such item is in the order.

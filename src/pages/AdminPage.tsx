@@ -408,7 +408,7 @@ function ProductsTab() {
   const [categories_sel, setCategories_sel] = useState<string[]>([]);
   const [shopSection, setShopSection] = useState<'books'|'others'>('books');
   const [productTypes, setProductTypes] = useState<any[]>([]);
-  const [productTypeId, setProductTypeId] = useState('');
+  const [productTypeIds, setProductTypeIds] = useState<string[]>([]);
   const [creatorThb, setCreatorThb] = useState('');
   const [description, setDescription] = useState('');
   const [image, setImage] = useState('🎨');
@@ -497,14 +497,14 @@ function ProductsTab() {
     setPhysicalRoyaltyTHB(''); setDigitalRoyaltyPct('');
     setCommissionEnabled(false); setCommissionPct('5'); setMinThb('99'); setMinUsd('2.99');
     setIsNew(false); setIsHot(false);
-    setShopSection('books'); setProductTypeId(''); setCreatorThb('');
+    setShopSection('books'); setProductTypeIds([]); setCreatorThb('');
     setEditingId(null);
   };
 
   const startEdit = (pr:any) => {
     setTitle(pr.title||''); setPrice(String(pr.price||'')); setOriginalPrice(String(pr.original_price||''));
     // Load from categories array if available, else fall back to single category field
-    setCategories_sel((pr.categories && pr.categories.length ? pr.categories : (pr.category ? [pr.category] : [])).filter((c:string) => c !== 'Others')); setShopSection(pr.shop_section === 'others' ? 'others' : 'books'); setProductTypeId(pr.shop_section === 'others' ? pr.product_category_id : ''); setCreatorThb(pr.affiliate_commission_thb != null ? String(pr.affiliate_commission_thb) : ''); setDescription(pr.description||''); setImage(pr.image||'🎨');
+    setCategories_sel((pr.categories && pr.categories.length ? pr.categories : (pr.category ? [pr.category] : [])).filter((c:string) => c !== 'Others')); setShopSection(pr.shop_section === 'others' ? 'others' : 'books'); setProductTypeIds(pr.shop_section === 'others' ? (pr.product_type_ids?.length ? pr.product_type_ids : [pr.product_category_id]) : []); setCreatorThb(pr.affiliate_commission_thb != null ? String(pr.affiliate_commission_thb) : ''); setDescription(pr.description||''); setImage(pr.image||'🎨');
     setCoverImageUrl(pr.cover_image_url||''); setType(pr.type||'digital'); setPages(String(pr.pages||''));
     setTags((pr.tags||[]).join(', ')); setSearchKeywords(pr.search_keywords||''); setStatus(pr.status||'published');
     setDigitalDownloadUrl(pr.digital_download_url||''); setDownloadInstruction(pr.download_instruction||'');
@@ -533,13 +533,13 @@ function ProductsTab() {
 
   const save = async () => {
     const others = shopSection === 'others';
-    if (others && (!productTypeId || physicalRoyaltyTHB === '' || creatorThb === '')){setMsg('⚠️ กรุณาเลือกประเภท และใส่ค่าลิขสิทธิ์ศิลปินกับค่าครีเอเตอร์ / Choose a product type and enter both amounts (0 if none).');return;}
+    if (others && (!productTypeIds.length || physicalRoyaltyTHB === '' || creatorThb === '')){setMsg('⚠️ กรุณาเลือกประเภท และใส่ค่าลิขสิทธิ์ศิลปินกับค่าครีเอเตอร์ / Choose a product type and enter both amounts (0 if none).');return;}
     // Coloring themes only apply to coloring books.
     const themes = others ? [] : categories_sel;
     if (!title||!priceTHB||(!others && !themes.length)){setMsg('⚠️ กรุณาใส่ชื่อ ราคา และหมวดหมู่ / Title, price and category required.');return;}
     setSaving(true); setMsg('');
     const body:any = { title, price:parseFloat(priceTHB)||0, category:themes[0]||'', categories:themes, shop_section:shopSection,
-      product_category_id: others ? productTypeId : undefined,
+      product_type_ids: others ? productTypeIds : undefined,
       affiliate_commission_thb: creatorThb === '' ? null : Number(creatorThb),
       description,
       rich_description:richBlocks.length?richBlocks:null, image,
@@ -697,12 +697,19 @@ function ProductsTab() {
                 ))}
               </div>
               {shopSection==='others'&&<div style={{marginTop:12,padding:'14px 16px',borderRadius:12,background:'#fffbeb',border:'1px solid #fcd34d'}}>
-                <label style={{display:'block',fontSize:12,fontWeight:700,color:'#374151',marginBottom:5}}>ประเภทสินค้า / Product Type *</label>
-                <select value={productTypeId} onChange={e=>setProductTypeId(e.target.value)} style={{width:'100%',padding:'9px 13px',borderRadius:10,border:'1.5px solid #e5e7eb',fontSize:13,outline:'none',fontFamily:'inherit',marginBottom:4,background:'white'}}>
-                  <option value="">Select type...</option>
-                  {productTypes.map((t:any)=><option key={t.id} value={t.id}>{t.name_en} / {t.name_th}</option>)}
-                </select>
-                <div style={{fontSize:11,color:'#92400e',marginBottom:12}}>Add more types in Admin → Categories.</div>
+                <label style={{display:'block',fontSize:12,fontWeight:700,color:'#374151',marginBottom:5}}>ประเภทสินค้า / Product Type * (เลือกได้หลายอย่าง)</label>
+                <div style={{display:'flex',flexWrap:'wrap' as const,gap:7,marginBottom:6}}>
+                  {productTypes.map((t:any)=>{
+                    const on = productTypeIds.includes(t.id);
+                    return (
+                      <label key={t.id} style={{display:'flex',alignItems:'center',gap:5,cursor:'pointer',background:on?P+'15':'white',border:`1.5px solid ${on?P:'#e5e7eb'}`,borderRadius:20,padding:'5px 12px',fontSize:12,fontWeight:600,color:on?P:'#374151'}}>
+                        <input type="checkbox" checked={on} onChange={e=>setProductTypeIds(prev=>e.target.checked?[...prev,t.id]:prev.filter(x=>x!==t.id))} style={{accentColor:P,width:13,height:13}} />
+                        {t.name_en} / {t.name_th}
+                      </label>
+                    );
+                  })}
+                </div>
+                <div style={{fontSize:11,color:'#92400e',marginBottom:12,lineHeight:1.6}}>Add more types in Admin → Categories. To sell one design as sticker, pin badge and set, tick both types and add each choice with its price under Product Variants.</div>
                 <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
                   {inp('Artist royalty per item (฿) *', physicalRoyaltyTHB, setPhysicalRoyaltyTHB, 'e.g. 15', 'number')}
                   {inp('Fluffy Creator earns per item (฿) *', creatorThb, setCreatorThb, 'e.g. 5', 'number')}
@@ -3332,7 +3339,7 @@ function ProductTypesCard() {
   return (
     <div style={{background:'white',borderRadius:16,boxShadow:'0 2px 10px rgba(0,0,0,0.06)',padding:22,marginTop:24}}>
       <h2 style={{fontSize:18,fontWeight:900,color:'#111827',margin:'0 0 4px'}}>🎁 Product types for “Others” ({types.length})</h2>
-      <p style={{fontSize:13,color:'#6b7280',margin:'0 0 14px'}}>Sticker, pin badge, postcard and so on. Choose one when you add an “Others” product.</p>
+      <p style={{fontSize:13,color:'#6b7280',margin:'0 0 14px'}}>Sticker, pin badge, postcard and so on. Choose one or more when you add an “Others” product.</p>
       {types.map(t=>(
         <div key={t.id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:'9px 0',borderBottom:'1px solid #f3f4f6'}}>
           <span style={{fontSize:14,fontWeight:700,color:'#111827'}}>{t.name_en} <span style={{fontWeight:500,color:'#6b7280'}}>/ {t.name_th}</span></span>

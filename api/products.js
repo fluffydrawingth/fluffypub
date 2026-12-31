@@ -18,14 +18,18 @@ async function shopFields(body) {
     if (own !== null && own !== '' && !(Number(own) >= 0)) return { error: 'Creator amount per copy must be 0 or more.' };
     return { product_category_id: id, affiliate_commission_thb: own === null || own === '' ? null : Number(own) };
   }
-  const { data: type } = await supabase.from('product_categories').select('id,slug,name_en').eq('id', body.product_category_id || null).single();
-  if (!type || type.slug === BOOKS_SLUG) return { error: 'Choose a product type.' };
+  const ids = Array.isArray(body.product_type_ids) && body.product_type_ids.length ? body.product_type_ids : [body.product_category_id].filter(Boolean);
+  const { data: found } = ids.length
+    ? await supabase.from('product_categories').select('id,slug,name_en,sort_order').in('id', ids).order('sort_order')
+    : { data: [] };
+  const types = (found || []).filter(t => t.slug !== BOOKS_SLUG);
+  if (!types.length || types.length !== new Set(ids).size) return { error: 'Choose a product type.' };
   const royalty = Number(body.artist_physical_royalty_thb ?? NaN);
   const creator = Number(body.affiliate_commission_thb ?? NaN);
   if (!(royalty >= 0)) return { error: 'Enter the artist royalty per item (0 if none).' };
   if (!(creator >= 0)) return { error: 'Enter the Fluffy Creator earning per item (0 if none).' };
   return {
-    product_category_id: type.id, category: type.name_en, categories: [type.name_en],
+    product_category_id: types[0].id, category: types[0].name_en, categories: types.map(t => t.name_en),
     artist_physical_royalty_thb: royalty, affiliate_commission_thb: creator,
   };
 }

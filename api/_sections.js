@@ -10,12 +10,20 @@ async function bookCategoryId() {
   return data?.id || null;
 }
 
+// An "others" item can have several product types (a design sold as a sticker
+// and as a pin badge). product_category_id is the first one; all their English
+// names are in `categories`.
 async function withSections(rows) {
-  const bookId = await bookCategoryId();
-  return (rows || []).map(p => ({
-    ...p,
-    shop_section: bookId && p.product_category_id && p.product_category_id !== bookId ? 'others' : 'books',
-  }));
+  const { data } = await supabase.from('product_categories').select('id,slug,name_en');
+  const types = data || [];
+  const bookId = types.find(t => t.slug === BOOKS_SLUG)?.id || null;
+  return (rows || []).map(p => {
+    const others = Boolean(bookId && p.product_category_id && p.product_category_id !== bookId);
+    const product_type_ids = others
+      ? types.filter(t => t.id !== bookId && (t.id === p.product_category_id || (p.categories || []).includes(t.name_en))).map(t => t.id)
+      : [];
+    return { ...p, shop_section: others ? 'others' : 'books', product_type_ids };
+  });
 }
 
 module.exports = { BOOKS_SLUG, bookCategoryId, withSections };
