@@ -5578,6 +5578,10 @@ function FooterCMSEditor({ footer, onFooterChange }: { footer: FooterConfig; onF
   );
 }
 
+// The header and the rows share these widths. With "auto" the empty header cells
+// collapsed and every label sat one box too far to the right.
+const VARIANT_COLS = '1fr 90px 90px 64px 44px 30px 30px 30px';
+
 // ── Variants Editor ───────────────────────────────────────────────────────────
 function VariantsEditor({ variants, onChange, artistDefault, creatorDefault }: { variants: any[]; onChange: (v: any[]) => void; artistDefault: string; creatorDefault: string }) {
   const vuid = () => Math.random().toString(36).slice(2, 9);
@@ -5600,7 +5604,7 @@ function VariantsEditor({ variants, onChange, artistDefault, creatorDefault }: {
         <button onClick={add} style={{ padding: '4px 12px', borderRadius: 8, border: `1.5px solid ${P}`, background: '#fdf2f8', color: P, cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'inherit' }}>+ Add Variant</button>
       </div>
       {variants.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 90px 64px 44px auto auto auto', gap: 6, padding: '0 0 4px', marginBottom: 4 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: VARIANT_COLS, gap: 6, padding: '0 0 4px', marginBottom: 4 }}>
           <span style={{ fontSize: 10, color: '#9ca3af', fontWeight: 700, paddingLeft: 10 }}>VARIANT NAME</span>
           <span style={{ fontSize: 10, color: '#9ca3af', fontWeight: 700, paddingLeft: 18 }}>PRICE ฿</span>
           <span style={{ fontSize: 10, color: '#9ca3af', fontWeight: 700, paddingLeft: 18 }}>PRICE $</span>
@@ -5617,7 +5621,7 @@ function VariantsEditor({ variants, onChange, artistDefault, creatorDefault }: {
 
       {variants.map((v, i) => (
         <div key={v.id} style={{ background: '#f9fafb', borderRadius: 10, padding: '10px 12px', marginBottom: 8 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 90px 64px 44px auto auto auto', gap: 6, alignItems: 'center' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: VARIANT_COLS, gap: 6, alignItems: 'center' }}>
             <input
               value={v.name}
               onChange={e => update(v.id, 'name', e.target.value)}
