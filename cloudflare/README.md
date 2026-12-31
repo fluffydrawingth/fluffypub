@@ -3,7 +3,8 @@
 This branch adds Cloudflare support. The live site still runs on Vercel from `main`.
 
 ## Cloudflare settings
-- Plan: Workers Paid (US$5 a month)
+- Plan: start on Free. It allows 10 ms of processing per request; if the logs show
+  errors for going over it (Error 1102), move to Workers Paid (US$5 a month).
 - Build command: `npx vite build`
 - Deploy command: `sh cloudflare/wrangler.sh deploy` (not plain `wrangler deploy`)
 - Branch: `cloudflare`
