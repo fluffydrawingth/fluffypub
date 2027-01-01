@@ -1,7 +1,7 @@
 // /api/orders
 const { supabase, requireAuth, getUser, json, getThemeBranding, requireOrderAccess, forStaff } = require('./_lib');
 const { priceOrder } = require('./_pricing');
-const { creatorEarnings, isSameBuyer } = require('./_creator');
+const { creatorEarnings, isSameBuyer, isShopPromo, promoClosed } = require('./_creator');
 const { withSections } = require('./_sections');
 const crypto = require('crypto');
 
@@ -508,6 +508,7 @@ module.exports = async function handler(req, res) {
     if (!code) return json(res, 400, { error: 'code required' });
     const { data: row } = await supabase.from('affiliate_codes').select('*').eq('code', code).eq('active', true).single();
     if (!row) return json(res, 404, { error: 'Invalid or inactive affiliate code.' });
+    if (promoClosed(code)) return json(res, 400, { error: promoClosed(code) });
     // Don't let an affiliate use their own code
     const authUser = await getUser(req);
     if (authUser && authUser.id === row.user_id) return json(res, 400, { error: 'You cannot use your own affiliate code.' });
@@ -604,6 +605,7 @@ module.exports = async function handler(req, res) {
         .reduce((s, i) => s + (i.lineTotalTHB || 0), 0);
       const { data: codeRow } = await supabase.from('affiliate_codes').select('*').eq('code', code).eq('active', true).single();
       if (!codeRow) return json(res, 400, { error: 'Invalid or inactive affiliate code.' });
+      if (promoClosed(code)) return json(res, 400, { error: promoClosed(code) });
       if (!hasPhysical) return json(res, 400, { error: 'Affiliate codes apply to physical products only.' });
       if (physicalSubtotalTHB < 200) return json(res, 400, { error: 'Affiliate code requires at least ฿200 of physical products.' });
       if (await isOwnPurchase(codeRow.user_id)) return json(res, 400, { error: 'ใช้โค้ดของตัวเองไม่ได้ / You cannot use your own affiliate code.' });
@@ -612,7 +614,7 @@ module.exports = async function handler(req, res) {
       // off-switch is the admin deactivating/deleting the code (the .eq('active', true)
       // check above). One affiliate code per order is still enforced (single field).
       const discount = Math.min(Number(codeRow.discount_amount || 0), physicalSubtotalTHB);
-      affiliate = { code, user_id: codeRow.user_id, discount_thb: discount, commission_thb: commissionTHB };
+      affiliate = { code, user_id: codeRow.user_id, discount_thb: discount, commission_thb: isShopPromo(code) ? 0 : commissionTHB };
     }
 
     // ── Fluffy Creator referral (?ref=<creatorId>) — commission only, NO discount ──

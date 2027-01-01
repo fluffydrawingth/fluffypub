@@ -41,4 +41,18 @@ function isSameBuyer(creator, email, phone) {
   );
 }
 
-module.exports = { BOOK_CREATOR_PCT, creatorEarnings, isSameBuyer };
+// The shop's own promo codes: they work only between these dates (Thai time)
+// and no creator earns from them. The code itself is created in Admin.
+const SHOP_PROMOS = {
+  FLUFFY10: { from: '2027-01-01T00:00:00+07:00', until: '2027-01-31T23:59:59.999+07:00', th: '1-31 ม.ค. 2570', en: '1-31 January 2027' },
+};
+const isShopPromo = code => Object.hasOwn(SHOP_PROMOS, code);
+// The message to show when a promo code is used outside its dates, else null.
+function promoClosed(code, now = Date.now()) {
+  if (!isShopPromo(code)) return null;
+  const p = SHOP_PROMOS[code];
+  if (now >= Date.parse(p.from) && now <= Date.parse(p.until)) return null;
+  return `โค้ด ${code} ใช้ได้เฉพาะ ${p.th} / ${code} is valid ${p.en} only.`;
+}
+
+module.exports = { BOOK_CREATOR_PCT, creatorEarnings, isSameBuyer, isShopPromo, promoClosed };
