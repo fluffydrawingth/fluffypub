@@ -91,9 +91,12 @@ export const api = {
 
   // Artists
   getArtists: () => cfetch('/api/artists', TTL_SHORT),
+  // For admin screens: signed-in requests skip Cloudflare's 1-minute copy, so
+  // an artist who was just added or changed shows at once.
+  getArtistsFresh: () => fetch('/api/artists', { headers: h() }).then(r => r.json()),
   getArtist: (id: string) => fetch(`/api/artists?id=${id}`).then(r => r.json()),
   getArtistBySlug: (slug: string) => cfetch(`/api/artists?slug=${slug}`, TTL_SHORT),
-  createArtist: (data: any) => fetch('/api/artists', { method: 'POST', headers: h(), body: JSON.stringify(data) }).then(r => r.json()),
+  createArtist: (data: any) => fetch('/api/artists', { method: 'POST', headers: h(), body: JSON.stringify(data) }).then(r => r.json()).then(d => { bust('/api/artists'); return d; }),
 
   // Artist requests / role management
   requestArtist: (message: string) => fetch('/api/artists?action=request', { method: 'POST', headers: h(), body: JSON.stringify({ message }) }).then(r => r.json()),
@@ -109,7 +112,7 @@ export const api = {
   deleteArtistPayout: (id: string) => fetch(`/api/artists?action=delete-payout&id=${id}`, { method: 'DELETE', headers: h() }).then(r => r.json()),
   getArtistOrdersForAdmin: (artistId: string) => fetch(`/api/orders?action=admin-artist&artist_id=${artistId}`, { headers: h() }).then(r => r.json()).then((d: any) => Array.isArray(d) ? d.map(normalizeOrder) : d),
   getMyProducts: () => fetch('/api/products?mine=1', { headers: h() }).then(r => r.json()).then((d: any) => Array.isArray(d) ? d.map(normalize) : d),
-  updateArtist: (id: string, data: any) => fetch(`/api/artists?id=${id}`, { method: 'PUT', headers: h(), body: JSON.stringify(data) }).then(r => r.json()),
+  updateArtist: (id: string, data: any) => fetch(`/api/artists?id=${id}`, { method: 'PUT', headers: h(), body: JSON.stringify(data) }).then(r => r.json()).then(d => { bust('/api/artists'); return d; }),
   deleteArtist: (id: string) => fetch(`/api/artists?id=${id}`, { method: 'DELETE', headers: h() }).then(r => r.json()).then(d => { bust('/api/artists'); bust('/api/products'); return d; }),
 
   // Affiliate program

@@ -468,7 +468,7 @@ function ProductsTab() {
   const load = useCallback(() => {
     fetch('/api/products?admin=1',{headers:{Authorization:`Bearer ${localStorage.getItem('fluffy_token')}`}})
       .then(r=>r.json()).then(d=>setProducts(Array.isArray(d)?d:[]));
-    api.getArtists().then((a:any)=>setArtists(Array.isArray(a)?a:[]));
+    api.getArtistsFresh().then((a:any)=>setArtists(Array.isArray(a)?a:[]));
   }, []);
 
   useEffect(()=>{load();},[load]);
@@ -1670,7 +1670,7 @@ function ArtistsTab() {
   const [artistStatus, setArtistStatus] = useState('active');
 
   const load = useCallback(() => {
-    api.getArtists().then((a:any)=>setArtists(Array.isArray(a)?a:[]));
+    api.getArtistsFresh().then((a:any)=>setArtists(Array.isArray(a)?a:[]));
   }, []);
   useEffect(()=>{load();},[load]);
 
@@ -1899,7 +1899,7 @@ function ArtistRequestsTab() {
 
   const load = useCallback(() => {
     setLoading(true);
-    Promise.all([api.getArtistRequests(), api.getArtists()]).then(([reqs, arts]) => {
+    Promise.all([api.getArtistRequests(), api.getArtistsFresh()]).then(([reqs, arts]) => {
       setRequests(Array.isArray(reqs) ? reqs : []);
       setArtists(Array.isArray(arts) ? arts : []);
       setLoading(false);
@@ -5771,7 +5771,7 @@ function FreeDownloadsTab() {
   const load = () => api.getFreeDownloads().then(d => { setItems(Array.isArray(d) ? d : []); setLoading(false); });
   useEffect(() => {
     load();
-    api.getArtists().then((d: any) => { if (Array.isArray(d)) setArtists(d); });
+    api.getArtistsFresh().then((d: any) => { if (Array.isArray(d)) setArtists(d); });
   }, []);
 
   const resetForm = (item?: any) => {
@@ -6151,7 +6151,7 @@ function ArtistPayoutsTab() {
   const months = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const years = Array.from({ length: 4 }, (_,i) => now.getFullYear() - i);
 
-  useEffect(() => { api.getArtists().then((a: any) => setArtists(Array.isArray(a) ? a : [])); }, []);
+  useEffect(() => { api.getArtistsFresh().then((a: any) => setArtists(Array.isArray(a) ? a : [])); }, []);
 
   // When artist changes: load their orders + products for calculation
   useEffect(() => {
