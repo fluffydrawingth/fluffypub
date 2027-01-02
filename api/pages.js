@@ -18,7 +18,7 @@ function xmlEscape(value) {
 
 function sitemapHashUrl(origin, path) {
   const clean = String(path || '/').startsWith('/') ? path : `/${path}`;
-  return `${origin}/#${clean}`;
+  return clean === '/' ? `${origin}/home` : `${origin}/#${clean}`;
 }
 
 function sitemapUrlEntry(origin, path, lastmod, priority = '0.7') {

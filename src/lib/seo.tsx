@@ -42,7 +42,7 @@ function absoluteUrl(url?: string) {
 export function canonicalFor(path?: string) {
   const raw = path || (typeof window !== 'undefined' ? window.location.hash.slice(1) || '/' : '/');
   const clean = raw.startsWith('/') ? raw : `/${raw}`;
-  return `${origin()}/#${clean}`;
+  return clean === '/' ? `${origin()}/home` : `${origin()}/#${clean}`;
 }
 
 function setTag(selector: string, create: () => HTMLMetaElement | HTMLLinkElement, attrs: Record<string, string>) {

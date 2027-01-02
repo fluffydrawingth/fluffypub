@@ -6,15 +6,38 @@ interface RouterCtx { route: Route; navigate: (path: string) => void; }
 
 const RouterContext = createContext<RouterCtx>({ route: { path: '/' }, navigate: () => {} });
 
+// The homepage is shown as /home; every other page stays /#/...
+// Only the address bar changes. Sign-in links (#access_token=...) are left alone.
+function tidyAddress() {
+  const { pathname, search, hash, href, origin } = window.location;
+  const isHome = hash === '' || hash === '#/';
+  let next = '';
+  if (isHome && (pathname === '/' || pathname === '/home')) next = `/home${search}`;
+  else if (pathname === '/home' || pathname === '/home/') next = `/${search}${hash}`;
+  if (next && href !== origin + next) window.history.replaceState(window.history.state, '', next);
+}
+
 export function RouterProvider({ children }: { children: React.ReactNode }) {
-  const [route, setRoute] = useState<Route>(() => parse(window.location.hash.slice(1) || '/'));
+  const [route, setRoute] = useState<Route>(() => { tidyAddress(); return parse(window.location.hash.slice(1) || '/'); });
   useEffect(() => {
     captureRefFromHash(); // initial load may carry a creator ?ref=
-    const h = () => { captureRefFromHash(); setRoute(parse(window.location.hash.slice(1) || '/')); window.scrollTo(0,0); };
+    // Back/Forward to or from /home changes the path, so the browser sends only
+    // popstate. Other moves send both events: handle each address once.
+    let shown = window.location.href;
+    const h = () => {
+      if (window.location.href === shown) return;
+      captureRefFromHash(); tidyAddress(); shown = window.location.href;
+      setRoute(parse(window.location.hash.slice(1) || '/')); window.scrollTo(0,0);
+    };
     window.addEventListener('hashchange', h);
-    return () => window.removeEventListener('hashchange', h);
+    window.addEventListener('popstate', h);
+    return () => { window.removeEventListener('hashchange', h); window.removeEventListener('popstate', h); };
   }, []);
-  const navigate = (path: string) => { window.location.hash = path; };
+  const navigate = (path: string) => {
+    // Already on the homepage: don't add a second history entry for it.
+    if (path === '/' && window.location.pathname === '/home' && !window.location.hash) { window.scrollTo(0,0); return; }
+    window.location.hash = path;
+  };
   return <RouterContext.Provider value={{ route, navigate }}>{children}</RouterContext.Provider>;
 }
 
