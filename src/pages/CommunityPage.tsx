@@ -29,12 +29,8 @@ const GRID = [
 type Filter = { kind: 'all' | 'palette' | 'marker' | 'medium' | 'month' | 'product'; value?: string; label?: string };
 
 function initialFilter(): Filter {
-  const hash = window.location.hash || '';
-  const qi = hash.indexOf('?');
-  if (qi >= 0) {
-    const book = new URLSearchParams(hash.slice(qi + 1)).get('book');
-    if (book) return { kind: 'product', value: book };
-  }
+  const book = new URLSearchParams(window.location.search).get('book');
+  if (book) return { kind: 'product', value: book };
   return { kind: 'all' };
 }
 

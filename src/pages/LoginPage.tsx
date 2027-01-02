@@ -17,16 +17,16 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const p = theme.primaryColor;
 
-  // Check for confirmation success in URL hash
+  // Check for confirmation success in the address
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash.includes('confirmed=1')) {
+    const query = window.location.search;
+    if (query.includes('confirmed=1')) {
       setSuccess('✅ Email confirmed! You can now log in.');
-      window.location.hash = '/login';
+      window.history.replaceState(null, '', '/login');
     }
-    if (hash.includes('error=confirmation_failed')) {
+    if (query.includes('error=confirmation_failed')) {
       setError('Confirmation link expired. Please register again.');
-      window.location.hash = '/login';
+      window.history.replaceState(null, '', '/login');
     }
   }, []);
 

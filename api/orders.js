@@ -77,8 +77,8 @@ function orderSummaryHtml(order) {
 // Registered-user orders must be viewed after login at /account/orders.
 function orderLink(order) {
   return (!order.user_id && order.access_token)
-    ? `${SITE}/#/guest-order/${order.access_token}`
-    : `${SITE}/#/account/orders`;
+    ? `${SITE}/guest-order/${order.access_token}`
+    : `${SITE}/account/orders`;
 }
 
 // ── Masking helpers (for public token-based responses) ────────────────────────
@@ -454,7 +454,7 @@ module.exports = async function handler(req, res) {
       // Return generic success to avoid leaking which emails exist
       return json(res, 200, { ok: true });
     }
-    const orderLink = `${SITE}/#/guest-order/${order.access_token}`;
+    const orderLink = `${SITE}/guest-order/${order.access_token}`;
     const orderRefFmt = '#' + (order.id || '').slice(-8).toUpperCase();
     await sendEmail(email, `🔗 ลิงก์ติดตามคำสั่งซื้อ ${orderRefFmt} — Fluffy Pub`,
       await emailWrapper(`

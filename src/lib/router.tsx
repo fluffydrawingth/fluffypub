@@ -1,42 +1,58 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { captureRefFromHash } from './ref';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { captureRef } from './ref';
 
 export type Route = { path: string; params?: Record<string, string> };
 interface RouterCtx { route: Route; navigate: (path: string) => void; }
 
 const RouterContext = createContext<RouterCtx>({ route: { path: '/' }, navigate: () => {} });
 
-// The homepage is shown as /home; every other page stays /#/...
-// Only the address bar changes. Sign-in links (#access_token=...) are left alone.
-function tidyAddress() {
+// Pages have plain addresses (/products). Older /#/... links, in emails and
+// posts already shared, are rewritten to the plain form. Sign-in links from
+// Supabase (#access_token=...) are left alone. The homepage is shown as /home.
+function tidyAddress(firstLoad = false) {
   const { pathname, search, hash, href, origin } = window.location;
-  const isHome = hash === '' || hash === '#/';
   let next = '';
-  if (isHome && (pathname === '/' || pathname === '/home')) next = `/home${search}`;
-  else if (pathname === '/home' || pathname === '/home/') next = `/${search}${hash}`;
+  if (hash.startsWith('#/')) {
+    const [path, hashQuery = ''] = hash.slice(1).split(/\?(.*)/s);
+    // On first load keep tracking tags that sit before the # (?utm_source=...).
+    const query = new URLSearchParams(firstLoad ? search : '');
+    new URLSearchParams(hashQuery).forEach((v, k) => query.set(k, v));
+    const q = query.toString();
+    next = (path === '/' ? '/home' : path) + (q ? `?${q}` : '');
+  } else if (pathname === '/' && !hash) next = `/home${search}`;
   if (next && href !== origin + next) window.history.replaceState(window.history.state, '', next);
 }
 
+function currentRoute(): Route {
+  const { pathname, search, hash } = window.location;
+  return parse(hash.includes('type=') ? hash.slice(1) : pathname + search);
+}
+
 export function RouterProvider({ children }: { children: React.ReactNode }) {
-  const [route, setRoute] = useState<Route>(() => { tidyAddress(); return parse(window.location.hash.slice(1) || '/'); });
+  const [route, setRoute] = useState<Route>(() => { tidyAddress(true); return currentRoute(); });
+  const shown = useRef(window.location.href);
+  const show = () => {
+    captureRef(); // the address may carry a creator ?ref=
+    shown.current = window.location.href;
+    setRoute(currentRoute());
+    window.scrollTo(0,0);
+  };
   useEffect(() => {
-    captureRefFromHash(); // initial load may carry a creator ?ref=
-    // Back/Forward to or from /home changes the path, so the browser sends only
-    // popstate. Other moves send both events: handle each address once.
-    let shown = window.location.href;
-    const h = () => {
-      if (window.location.href === shown) return;
-      captureRefFromHash(); tidyAddress(); shown = window.location.href;
-      setRoute(parse(window.location.hash.slice(1) || '/')); window.scrollTo(0,0);
-    };
+    captureRef(); // initial load
+    // Back/Forward, or a /#/ address typed by hand. Both events can fire for one move.
+    const h = () => { tidyAddress(); if (window.location.href !== shown.current) show(); };
     window.addEventListener('hashchange', h);
     window.addEventListener('popstate', h);
     return () => { window.removeEventListener('hashchange', h); window.removeEventListener('popstate', h); };
   }, []);
   const navigate = (path: string) => {
-    // Already on the homepage: don't add a second history entry for it.
-    if (path === '/' && window.location.pathname === '/home' && !window.location.hash) { window.scrollTo(0,0); return; }
-    window.location.hash = path;
+    // Links saved in the admin panel may still be written #/about-us.
+    const clean = `/${path.replace(/^\/?#/, '').replace(/^\/+/, '')}`;
+    const next = clean === '/' ? '/home' : clean;
+    const { pathname, search } = window.location;
+    if (next === pathname + search) { if (next === '/home') window.scrollTo(0,0); return; }
+    window.history.pushState(null, '', next);
+    show();
   };
   return <RouterContext.Provider value={{ route, navigate }}>{children}</RouterContext.Provider>;
 }
@@ -51,7 +67,7 @@ function parse(hash: string): Route {
   const pathOnly = qIdx === -1 ? hash : hash.slice(0, qIdx);
   const q = new URLSearchParams(query);
   const p = pathOnly.split('/').filter(Boolean);
-  if (!p.length) return { path: '/' };
+  if (!p.length || (p.length === 1 && (p[0] === 'home' || p[0] === 'index.html'))) return { path: '/' };
   if (p[0]==='creative-tools' && p[1]==='color-lab') return { path:'/creative-tools/color-lab', params:{ mode: q.get('mode') || '', post: q.get('post') || '' } };
   if (p[0]==='products' && p[1]) return { path:'/products/:slug', params:{ slug:p[1] } };
   if (p[0]==='products') return { path:'/products', params:{ category: q.get('cat') || '' } };

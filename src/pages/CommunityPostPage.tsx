@@ -646,7 +646,7 @@ function ShareButton({ post, p, theme, tRaw, iconOnly = false }: any) {
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const postUrl = `${window.location.origin}${window.location.pathname}#/community/${post.id}`;
+  const postUrl = `${window.location.origin}/community/${post.id}`;
   const title = post.caption || (post.product?.title ? `Coloring: ${post.product.title}` : 'Coloring inspiration from Fluffy Pub');
 
   const copyLink = async () => {

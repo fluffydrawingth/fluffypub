@@ -94,12 +94,12 @@ function isMaintBlocked(path: string): boolean {
 }
 
 function AppContent() {
-  const { route } = useRouter();
+  const { route, navigate } = useRouter();
   const { theme } = useTheme();
   const { user } = useAuth();
 
   React.useEffect(() => {
-    trackPageView(window.location.hash.slice(1) || '/');
+    trackPageView(window.location.pathname + window.location.search);
   }, [route.path, route.params]);
 
   const isAdmin = user?.role === 'admin';
@@ -173,7 +173,7 @@ function AppContent() {
         <div style={{textAlign:'center',padding:'80px 24px',fontFamily:theme.fontFamily}}>
           <div style={{fontSize:56}}>🔍</div>
           <h2 style={{color:theme.textColor,fontWeight:900}}>Page not found</h2>
-          <button onClick={()=>{window.location.hash='/';}} style={{background:theme.primaryColor,color:'white',border:'none',cursor:'pointer',padding:'12px 28px',borderRadius:20,marginTop:16,fontSize:15,fontWeight:700}}>Go Home</button>
+          <button onClick={()=>navigate('/')} style={{background:theme.primaryColor,color:'white',border:'none',cursor:'pointer',padding:'12px 28px',borderRadius:20,marginTop:16,fontSize:15,fontWeight:700}}>Go Home</button>
         </div>
       );
     }

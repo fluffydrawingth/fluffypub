@@ -26,7 +26,7 @@ export default function ResetPasswordPage() {
     if (access_token && type === 'recovery') {
       setRecoveryTokens({ access_token, refresh_token });
       // Clean URL so tokens aren't stored in browser history
-      window.history.replaceState(null, '', window.location.pathname + '#/reset-password');
+      window.history.replaceState(null, '', '/reset-password');
     }
   }, []);
 

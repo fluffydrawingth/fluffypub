@@ -8,13 +8,10 @@
 const KEY = 'fluffy_ref';
 const WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
-// Call on every navigation: if the URL hash carries ?ref=, store it.
-export function captureRefFromHash() {
+// Call on every navigation: if the address carries ?ref=, store it.
+export function captureRef() {
   try {
-    const h = window.location.hash || '';
-    const qi = h.indexOf('?');
-    if (qi < 0) return;
-    const ref = new URLSearchParams(h.slice(qi + 1)).get('ref');
+    const ref = new URLSearchParams(window.location.search).get('ref');
     if (ref) localStorage.setItem(KEY, JSON.stringify({ id: ref, ts: Date.now() }));
   } catch {}
 }

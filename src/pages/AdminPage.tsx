@@ -2656,7 +2656,7 @@ function CommunityDashboardTab() {
                   <td style={{padding:'8px 12px',fontSize:14,textAlign:'center'}}>{post.featured?'🌷':'—'}</td>
                   <td style={{padding:'8px 12px'}}>
                     <div style={{display:'flex',flexWrap:'wrap',gap:4}}>
-                      <button onClick={()=>window.open(`/#/community/${post.id}`,'_blank')} style={btnS('#e5e7eb','#374151')}>👁️</button>
+                      <button onClick={()=>window.open(`/community/${post.id}`,'_blank')} style={btnS('#e5e7eb','#374151')}>👁️</button>
                       {post.status==='published'&&<button onClick={()=>doFeature(post.id,!post.featured)} style={btnS('#fbcfe8','#9d174d')}>{post.featured?'➖':'🌷'}</button>}
                       {post.status==='published'&&<button onClick={()=>doStatus(post.id,'hidden')} style={btnS('#fef3c7','#92400e')}>🙈</button>}
                       {post.status!=='published'&&<button onClick={()=>doStatus(post.id,'published')} style={btnS('#d1fae5','#065f46')}>♻️</button>}
@@ -4357,8 +4357,8 @@ function PagesCMSTab() {
                 <td style={{padding:'12px 16px',fontSize:11,color:'#9ca3af'}}>{new Date(p.updated_at||p.created_at).toLocaleDateString('th-TH')}</td>
                 <td style={{padding:'12px 16px',display:'flex',gap:6}}>
                   <button onClick={()=>startEdit(p)} style={{padding:'5px 12px',borderRadius:8,border:'1px solid #e5e7eb',background:'white',cursor:'pointer',fontSize:12,fontWeight:600}}>Edit</button>
-                  <a href={`/#/pages/${p.slug}`} target="_blank" rel="noreferrer" style={{padding:'5px 12px',borderRadius:8,border:'1px solid #e5e7eb',background:'white',cursor:'pointer',fontSize:12,fontWeight:600,textDecoration:'none',color:'#374151'}}>👁 View</a>
-                  <button onClick={()=>{navigator.clipboard.writeText(`${window.location.origin}/#/pages/${p.slug}`);}} style={{padding:'5px 12px',borderRadius:8,border:'1px solid #e5e7eb',background:'white',cursor:'pointer',fontSize:12,fontWeight:600,color:'#374151'}}>📋 Copy URL</button>
+                  <a href={`/pages/${p.slug}`} target="_blank" rel="noreferrer" style={{padding:'5px 12px',borderRadius:8,border:'1px solid #e5e7eb',background:'white',cursor:'pointer',fontSize:12,fontWeight:600,textDecoration:'none',color:'#374151'}}>👁 View</a>
+                  <button onClick={()=>{navigator.clipboard.writeText(`${window.location.origin}/pages/${p.slug}`);}} style={{padding:'5px 12px',borderRadius:8,border:'1px solid #e5e7eb',background:'white',cursor:'pointer',fontSize:12,fontWeight:600,color:'#374151'}}>📋 Copy URL</button>
                   <button onClick={()=>del(p.id,p.title)} style={{padding:'5px 12px',borderRadius:8,border:'1px solid #fca5a5',background:'#fef2f2',cursor:'pointer',fontSize:12,fontWeight:600,color:'#ef4444'}}>Delete</button>
                 </td>
               </tr>
@@ -4665,7 +4665,7 @@ function LegalPagesTab() {
                 <td style={{ padding: '12px 16px' }}>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button onClick={() => startEdit(p)} style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid #e5e7eb', background: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>Edit</button>
-                    <a href={`/#/${p.slug}`} target="_blank" rel="noreferrer" style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid #e5e7eb', background: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'none', color: '#374151' }}>👁 View</a>
+                    <a href={`/${p.slug}`} target="_blank" rel="noreferrer" style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid #e5e7eb', background: 'white', cursor: 'pointer', fontSize: 12, fontWeight: 600, textDecoration: 'none', color: '#374151' }}>👁 View</a>
                     <button onClick={() => del(p.id, p.title)} style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid #fca5a5', background: '#fef2f2', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#ef4444' }}>Delete</button>
                   </div>
                 </td>

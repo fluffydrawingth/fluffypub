@@ -22,10 +22,10 @@ module.exports = async function handler(req, res) {
   // GET /api/auth?action=confirm
   if (req.method === 'GET' && action === 'confirm') {
     const { token_hash, type } = req.query;
-    if (!token_hash || type !== 'email') return res.redirect(302, '/#/login?error=invalid');
+    if (!token_hash || type !== 'email') return res.redirect(302, '/login?error=invalid');
     const { error } = await sessionClient().auth.verifyOtp({ token_hash, type: 'email' });
-    if (error) return res.redirect(302, '/#/login?error=confirmation_failed');
-    return res.redirect(302, '/#/login?confirmed=1');
+    if (error) return res.redirect(302, '/login?error=confirmation_failed');
+    return res.redirect(302, '/login?confirmed=1');
   }
 
   if (req.method === 'POST' && action === 'login') {

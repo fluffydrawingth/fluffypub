@@ -16,13 +16,13 @@ function xmlEscape(value) {
     .replace(/'/g, '&apos;');
 }
 
-function sitemapHashUrl(origin, path) {
+function sitemapPageUrl(origin, path) {
   const clean = String(path || '/').startsWith('/') ? path : `/${path}`;
-  return clean === '/' ? `${origin}/home` : `${origin}/#${clean}`;
+  return clean === '/' ? `${origin}/home` : `${origin}${clean}`;
 }
 
 function sitemapUrlEntry(origin, path, lastmod, priority = '0.7') {
-  const loc = xmlEscape(sitemapHashUrl(origin, path));
+  const loc = xmlEscape(sitemapPageUrl(origin, path));
   const mod = lastmod ? `<lastmod>${xmlEscape(new Date(lastmod).toISOString())}</lastmod>` : '';
   return `<url><loc>${loc}</loc>${mod}<priority>${priority}</priority></url>`;
 }

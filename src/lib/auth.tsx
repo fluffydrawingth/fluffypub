@@ -190,7 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resetPassword = async (email: string) => {
     try {
       // Must be just the origin — Supabase appends #access_token=...&type=recovery as a hash,
-      // so adding /#/reset-password would create an invalid double-hash URL.
+      // and the app opens the reset page from that hash.
       const redirectTo = window.location.origin;
       const r = await fetch('/api/auth?action=reset', {
         method: 'POST',

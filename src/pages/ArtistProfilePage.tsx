@@ -37,7 +37,7 @@ export default function ArtistProfilePage({ slug }: { slug: string }) {
         name: artistName,
         description: artistBio,
         image: artist?.avatar_url ? absoluteUrl(artist.avatar_url) : undefined,
-        url: `${window.location.origin}/#${artistPath}`,
+        url: `${window.location.origin}${artistPath}`,
         sameAs: [
           artist?.website,
           artist?.social_links?.instagram ? `https://instagram.com/${artist.social_links.instagram}` : null,

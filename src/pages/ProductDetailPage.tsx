@@ -107,7 +107,7 @@ export default function ProductDetailPage({ slug }: { slug: string }) {
           priceCurrency: priceUSD ? 'USD' : 'THB',
           price: priceUSD || priceTHB || product.price || 0,
           availability: product.status === 'published' || product.active !== false ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-          url: `${window.location.origin}/#/products/${product?.slug || slug}`,
+          url: `${window.location.origin}/products/${product?.slug || slug}`,
         },
       },
       breadcrumbSchema([{ name: 'Home', path: '/' }, { name: section.name, path: section.path }, { name: title, path: `/products/${product?.slug || slug}` }]),
